@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="landscape">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>(function(){var m;try{m=localStorage.getItem("ft-mode")}catch(e){}if(m!=="day"&&m!=="night")m=matchMedia("(prefers-color-scheme: dark)").matches?"night":"day";var d=document.documentElement;d.setAttribute("data-mode",m);d.setAttribute("data-moon",Math.random()<.5?"full":"crescent")})();</script>
+  <title>사진 여러 장을 PDF 하나로 합치는 법 | 슬림까치</title>
+  <meta name="description" content="서류를 찍은 사진 여러 장을 PDF 하나로 합쳐 제출하는 방법. 순서 바꾸기, 쪽 크기·여백 고르기, 합친 뒤 용량 줄이기까지의 순서와 윈도우·아이폰 기본 기능을 정리했습니다.">
+  <link rel="canonical" href="https://slimkachi.pages.dev/guide/photos-to-pdf">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="SlimKachi">
+  <meta property="og:title" content="사진 여러 장을 PDF 하나로 합치는 법 | 슬림까치">
+  <meta property="og:description" content="서류를 찍은 사진 여러 장을 PDF 하나로 합치고 용량까지 줄이는 순서와, 윈도우·아이폰 기본 기능으로 합치는 방법을 정리했습니다.">
+  <meta property="og:url" content="https://slimkachi.pages.dev/guide/photos-to-pdf">
+  <meta property="og:image" content="https://slimkachi.pages.dev/assets/og-image.png">
+  <meta property="og:locale" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="사진 여러 장을 PDF 하나로 합치는 법 | 슬림까치">
+  <meta name="twitter:description" content="서류를 찍은 사진 여러 장을 PDF 하나로 합치고 용량까지 줄이는 순서와, 윈도우·아이폰 기본 기능으로 합치는 방법을 정리했습니다.">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="alternate icon" href="../assets/favicon.ico">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/scene.css">
+  <link rel="stylesheet" href="../css/page.css">
+  <link rel="stylesheet" href="../css/sitenav.css">
+  <style>
+    /* 가이드 글 전용: 순서 목록 · 핵심 요약 · 차례 */
+    .doc__body ol { padding-left: var(--space-5); }
+    .doc__body ol li::marker { color: var(--text-accent); font-family: var(--font-bold); }
+    .doc__body .guide-toc { background: var(--surface-2); padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + var(--space-5)); }
+    .doc__body .guide-sum { background: var(--surface-2); padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + var(--space-5)); }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "headline": "사진 여러 장을 PDF 하나로 합치는 법 (서류 제출용)",
+        "description": "서류를 찍은 사진 여러 장을 PDF 하나로 합치고 용량을 줄이는 순서와 윈도우·아이폰 기본 기능으로 합치는 방법.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-02",
+        "dateModified": "2026-12-02",
+        "author": { "@type": "Organization", "name": "SlimKachi", "url": "https://slimkachi.pages.dev/" },
+        "publisher": { "@type": "Organization", "name": "SlimKachi", "logo": { "@type": "ImageObject", "url": "https://slimkachi.pages.dev/assets/og-image.png" } },
+        "mainEntityOfPage": "https://slimkachi.pages.dev/guide/photos-to-pdf",
+        "image": "https://slimkachi.pages.dev/assets/og-image.png"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "슬림까치", "item": "https://slimkachi.pages.dev/" },
+          { "@type": "ListItem", "position": 2, "name": "가이드 목록", "item": "https://slimkachi.pages.dev/guide/" },
+          { "@type": "ListItem", "position": 3, "name": "사진을 PDF로 합치기 가이드", "item": "https://slimkachi.pages.dev/guide/photos-to-pdf" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          { "@type": "Question", "name": "합친 PDF에서 글자를 선택하거나 검색할 수 있나요?",
+            "acceptedAnswer": { "@type": "Answer", "text": "사진으로 만든 쪽은 그림이라 글자를 선택할 수 없습니다. 함께 넣은 PDF의 쪽은 원래대로 글자 선택과 검색이 됩니다." } },
+          { "@type": "Question", "name": "사진이 옆으로 누워서 들어가지 않나요?",
+            "acceptedAnswer": { "@type": "Answer", "text": "휴대폰이 사진에 남긴 방향 정보를 읽어 바로 세워 넣습니다. 방향 정보 없이 저장된 사진은 휴대폰 사진 앱에서 먼저 돌려 주세요." } },
+          { "@type": "Question", "name": "한글이나 워드 파일도 같이 묶을 수 있나요?",
+            "acceptedAnswer": { "@type": "Answer", "text": "문서 파일은 바로 합칠 수 없습니다. 한글이나 워드에서 PDF로 저장한 뒤 사진과 함께 올려 주세요." } }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body class="doc">
+  <div class="scene" aria-hidden="true">
+    <div class="scene__sky"></div>
+    <div class="scene__night">
+      <div class="scene__stars"><i></i><i></i><i></i><i></i></div>
+      <div class="scene__meteor"></div>
+      <div class="scene__moon"><canvas width="56" height="56"></canvas></div>
+    </div>
+    <div class="scene__day">
+      <div class="scene__clouds"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+    </div>
+    <div class="scene__far" data-depth="0.04"></div>
+    <div class="scene__props scene__props--far" data-depth="0.05"><b><i></i></b><b><i></i></b></div>
+    <div class="scene__haze" data-depth="0.05"></div>
+    <div class="scene__near" data-depth="0.08"></div>
+    <div class="scene__props scene__props--near" data-depth="0.02"><b><i></i></b><b><i></i></b></div>
+    <div class="scene__ground"></div>
+    <div class="scene__fx"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="doc__wrap">
+    <!-- 이동 경로 (JSON-LD BreadcrumbList 와 같은 내용) -->
+    <nav class="crumbs" aria-label="이동 경로"><ol><li><a href="../">슬림까치</a></li><li><a href="./">가이드 목록</a></li><li><span aria-current="page">사진을 PDF로 합치기 가이드</span></li></ol></nav>
+    <article class="doc__card">
+      <div class="doc__titlebar">가이드</div>
+      <div class="doc__body">
+        <h1>사진 여러 장을 PDF 하나로 합치는 법 (서류 제출용)</h1>
+        <p class="doc__meta">서류 사진을 순서대로 묶고 용량까지 줄이는 순서 · 2026년 12월 2일 작성</p>
+
+        <h2 id="sum">핵심만</h2>
+        <ul class="guide-sum">
+          <li>사진을 올리고 체크한 뒤 <strong>[N개 합치기]</strong>를 누르면 사진 한 장이 한 쪽인 PDF가 됩니다.</li>
+          <li>합치기 전에 <strong>순서</strong>와 <strong>쪽 크기·방향·여백</strong>을 정하고, 끝나면 <strong>[이어서 압축하기]</strong>로 용량을 줄입니다.</li>
+          <li>몇 장 안 되고 순서가 단순하면 윈도우 인쇄나 아이폰 기본 기능으로도 됩니다.</li>
+        </ul>
+
+        <ol class="guide-toc">
+          <li><a href="#why">사진으로 낸 서류가 문제가 되는 이유</a></li>
+          <li><a href="#how">슬림까치로 합치는 순서</a></li>
+          <li><a href="#shrink">합친 뒤 용량 줄이기</a></li>
+          <li><a href="#other">다른 방법</a></li>
+          <li><a href="#faq">자주 묻는 질문</a></li>
+        </ol>
+
+        <h2 id="why">사진으로 낸 서류가 문제가 되는 이유</h2>
+        <p>
+          신분증, 통장 사본, 영수증, 손으로 쓴 신청서를 휴대폰으로 찍어 내는 일이 많습니다.
+          그런데 사진을 낱장으로 보내면 받는 쪽에서 순서를 알기 어렵고, 첨부 칸이 하나뿐인 사이트에는 올릴 수도 없습니다.
+          그래서 PDF 하나로 묶어 달라는 곳이 많습니다.
+        </p>
+        <p>
+          PDF로 묶으면 이번에는 용량이 문제가 됩니다. 휴대폰 사진은 한 장에 3~10MB라서 열 장이면 수십 MB가 됩니다.
+          PDF는 사진을 담는 그릇이라, 묶기만 해서는 용량이 줄지 않습니다.
+          특히 아이폰의 HEIC 사진은 PDF에 그대로 담을 수 없어, 풀어서 넣으면 원래보다 훨씬 커집니다.
+        </p>
+
+        <h2 id="how">슬림까치로 합치는 순서</h2>
+        <p>사진은 서버로 올라가지 않고 내 기기 안에서만 합쳐집니다. 신분증처럼 민감한 서류도 밖으로 나가지 않습니다.</p>
+        <ol>
+          <li>PDF 합치기 페이지를 열고 사진을 한꺼번에 올립니다. PDF를 섞어 올려도 됩니다. 이 페이지에서는 올린 사진과 PDF가 자동으로 체크됩니다.</li>
+          <li><strong>파일 목록</strong> 위의 <strong>[N개 합치기]</strong>를 누릅니다. 세 장을 골랐다면 [3개 합치기]로 보입니다.
+            <!-- ✎ 캡처 필요: 사진 세 장이 체크된 파일 목록과 [3개 합치기] 버튼 -->
+          </li>
+          <li><strong>합칠 순서</strong>를 정합니다. 줄을 끌어 옮기거나 <strong>↑ ↓</strong> 버튼을 누릅니다. <strong>[이름순]</strong>, <strong>[올린 순]</strong>으로 한 번에 정렬할 수도 있고, × 버튼으로 뺄 수도 있습니다.
+            <!-- ✎ 캡처 필요: 합칠 순서 목록 (끌기 손잡이와 ↑ ↓ 버튼) -->
+          </li>
+          <li><strong>사진 설정</strong>을 고릅니다.
+            <ul>
+              <li><strong>쪽 크기</strong> — 인쇄할 서류라면 A4, 사진 모양 그대로가 좋으면 [사진 크기 그대로]를 고릅니다.</li>
+              <li><strong>방향</strong> — [자동]이면 가로 사진은 가로 쪽, 세로 사진은 세로 쪽이 됩니다.</li>
+              <li><strong>여백</strong> — [없음], [좁게], [보통] 중에서 고릅니다.</li>
+            </ul>
+          </li>
+          <li><strong>만들어질 파일</strong>에서 이름, 총 쪽수, 예상 용량을 확인합니다. 이름은 눌러서 바꿀 수 있습니다.</li>
+          <li><strong>[합치기 시작]</strong>을 누릅니다. 합친 PDF가 목록에 새로 추가되고, 원본 사진은 그대로 남습니다.</li>
+        </ol>
+        <p>
+          한 번에 올릴 수 있는 파일은 기본 30개입니다(메모리가 넉넉한 기기는 50개). 합친 PDF도 목록 한 칸을 차지하므로 사진은 29장까지 올리는 것이 안전합니다.
+        </p>
+
+        <h2 id="shrink">합친 뒤 용량 줄이기</h2>
+        <p>
+          합칠 때는 사진을 다시 압축하지 않으므로 용량은 다음 단계에서 줄입니다.
+        </p>
+        <ol>
+          <li>합치기가 끝나면 <strong>결과 확인</strong> 칸에 <strong>[이어서 압축하기]</strong>가 나옵니다. 누르면 <strong>[압축]</strong> 설정으로 이어집니다.
+            <!-- ✎ 캡처 필요: 합친 직후 결과 확인 칸의 [이어서 압축하기] 버튼 -->
+          </li>
+          <li><strong>압축 모드</strong>를 고릅니다. 화면으로 볼 서류라면 [용량 우선], 인쇄할 서류라면 [화질 우선]이 무난합니다.</li>
+          <li><strong>[적용]</strong>을 누르고, 작은 글씨가 잘 읽히는지 확인한 뒤 <strong>이 파일 받기</strong> 버튼으로 받습니다.</li>
+        </ol>
+        <p>
+          PDF에는 "5MB 이하"처럼 용량을 직접 정하는 기능이 없습니다. 그래도 크면 합치기 전에 사진을 먼저 줄이세요.
+          사진에 [적용]한 결과가 있으면 합칠 때 원본 대신 그 결과가 들어갑니다. HEIC 사진도 먼저 [적용]해 JPG로 바꾼 뒤 합치면 PDF가 훨씬 작아집니다.
+        </p>
+
+        <h2 id="other">다른 방법</h2>
+        <h3>윈도우 인쇄 기능</h3>
+        <p>
+          탐색기에서 사진을 모두 고르고 마우스 오른쪽 버튼 → <strong>[인쇄]</strong>를 누른 뒤, 프린터를 <strong>Microsoft Print to PDF</strong>로 고르면 PDF 하나로 저장됩니다.
+          인터넷 없이도 되는 것이 장점입니다. 순서를 바꾸는 화면이 따로 없으니 파일 이름 앞에 번호를 붙여 두고,
+          [사진을 프레임에 맞춤]이 켜져 있으면 가장자리가 잘릴 수 있으니 확인하세요.
+        </p>
+        <!-- ✎ 캡처 필요: 윈도우 사진 인쇄 창에서 Microsoft Print to PDF를 고른 화면 -->
+        <h3>아이폰 기본 기능</h3>
+        <p>
+          파일 앱에 저장한 사진이라면 여러 장을 선택하고 더 보기(⋯) 메뉴에서 <strong>[PDF 생성]</strong>을 고르면 하나로 묶입니다.
+          종이 서류를 새로 찍는다면 메모 앱의 문서 스캔이 편합니다. 종이 테두리를 잘라 반듯하게 펴 주고 바로 PDF로 만들어 줍니다.
+        </p>
+
+        <h2 id="faq">자주 묻는 질문</h2>
+        <p>
+          <strong>Q. 합친 PDF에서 글자를 선택하거나 검색할 수 있나요?</strong><br>
+          사진으로 만든 쪽은 그림이라 글자를 선택할 수 없습니다. 함께 넣은 PDF의 쪽은 원래대로 글자 선택과 검색이 됩니다.
+        </p>
+        <p>
+          <strong>Q. 사진이 옆으로 누워서 들어가지 않나요?</strong><br>
+          휴대폰이 사진에 남긴 방향 정보를 읽어 바로 세워 넣습니다. 방향 정보 없이 저장된 사진은 휴대폰 사진 앱에서 먼저 돌려 주세요.
+        </p>
+        <p>
+          <strong>Q. 한글이나 워드 파일도 같이 묶을 수 있나요?</strong><br>
+          문서 파일은 바로 합칠 수 없습니다. 한글이나 워드에서 PDF로 저장한 뒤 사진과 함께 올려 주세요.
+        </p>
+
+        <h2 id="tools">관련 도구</h2>
+        <p>바로 합치려면 → <a href="../pdf-merge/">PDF 합치기</a><br>
+          이미 만든 PDF가 크다면 → <a href="../pdf-compress/">PDF 용량 줄이기</a><br>
+          사진 한 장의 용량을 맞춰야 한다면 → <a href="photo-size">사진 용량 맞추기 가이드</a></p>
+
+        <a class="doc__back" href="../">← 도구로 돌아가기</a>
+      </div>
+    </article>
+    <!-- ====== 이런 것도 할 수 있어요 — 모든 페이지에 같은 조각(JS 로 끼우지 않음). 고칠 때는 모든 페이지를 함께 ====== -->
+    <nav class="more-tools" aria-labelledby="more-tools-title">
+      <h2 class="more-tools__title" id="more-tools-title">이런 것도 할 수 있어요</h2>
+      <ul>
+        <li><a href="../">사진 용량 줄이기</a></li>
+        <li><a href="../pdf-split/">PDF 나누기</a></li>
+        <li><a href="../pdf-merge/">PDF 합치기</a></li>
+        <li><a href="../pdf-compress/">PDF 용량 줄이기</a></li>
+        <li><a href="../hwp-compress/">한글 파일 용량 줄이기</a></li>
+        <li><a href="hwp">한글 그림 용량 줄이기 가이드</a></li>
+      </ul>
+    </nav>
+    <p class="doc__notice">파일은 브라우저 안에서만 처리되며 서버로 전송되지 않습니다.</p>
+    <p class="doc__nav">
+      <a href="../pages/about">사이트 소개</a> · <a href="../pages/features">기능 소개</a> · <a href="../pages/updates">업데이트 소식</a> · <a href="./">가이드 목록</a> · <a href="../pages/contact">문의하기</a> · <a href="../pages/privacy">개인정보처리방침</a>
+    </p>
+  </div>
+  <script type="module">import { initTheme } from "../js/theme.js"; initTheme();</script>
+</body>
+</html>

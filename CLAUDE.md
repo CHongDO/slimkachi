@@ -125,6 +125,9 @@ css/game.css                  까치런 스타일 (처음 열 때 불러옴). �
 pages/                        about / features / privacy / contact(문의하기) / updates(업데이트 소식, 최신이 위) (애드센스 심사용)
 guide/index.html              가이드 목록(/guide/) — 글이 늘면 <li class="guide-card"> 하나만 추가
 guide/hwp.html                한글 그림 용량 줄이기 가이드 (한글 2024 에서 직접 하는 방법. 바로 하기는 /hwp-compress/)
+guide/photo-size.html         사진 용량 맞추기 가이드 (크기 조정 [목표 용량] + 윈도우·휴대폰 기본 기능). 관련: /
+guide/photos-to-pdf.html      사진을 PDF로 합치기 가이드 (합치기 → 이어서 압축하기). 관련: /pdf-merge/
+                              두 글의 버튼·기능 이름은 ko.js 문구와 같아야 함 — 화면 문구를 바꾸면 함께 고칠 것
 robots.txt sitemap.xml        SEO
 ```
 
@@ -142,7 +145,7 @@ robots.txt sitemap.xml        SEO
 
 ## 사이트 주소·링크 규칙 (검색용)
 - **주소는 리디렉션 없는 최종 형태만**(Cloudflare Pages 는 .html 을 확장자 없는 주소로 308 리디렉션한다):
-  `/pages/about` `/pages/features` `/pages/privacy` `/pages/updates` `/pages/contact` `/guide/hwp` (확장자 없음),
+  `/pages/about` `/pages/features` `/pages/privacy` `/pages/updates` `/pages/contact` `/guide/hwp` `/guide/photo-size` `/guide/photos-to-pdf` (확장자 없음),
   폴더형은 끝 슬래시 `/pdf-split/` `/pdf-merge/` `/pdf-compress/` `/hwp-compress/` `/guide/` `/en/` `/ja/`, 처음 화면은 `/`(index.html 을 쓰지 않음).
   canonical·og:url·JSON-LD·sitemap·모든 <a href> 가 이 형태. 상대 경로도 결과가 이 형태여야 한다(예: pages/ 안에서는 href="about").
 - **'이런 것도 할 수 있어요' 블록(nav.more-tools)** 은 메인·입구 4개·가이드·가이드 목록·about·features·privacy·contact·updates 의 HTML 에 직접 쓴다
