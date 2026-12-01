@@ -76,7 +76,7 @@ body.doc {
 }
 .doc__notice { color: var(--text-secondary); margin: var(--space-6) 0 0; }
 .doc__nav { color: var(--text-muted); margin: var(--space-3) 0 0; }
-.doc__nav a { color: var(--text-secondary); }
+.doc__nav a { color: var(--text-secondary); white-space: nowrap; }   /* 좁은 폭에서 낱말 중간에 줄이 바뀌지 않게 */
 :focus-visible { outline: var(--line) solid var(--text-accent); outline-offset: var(--px); }
 
 @media (max-width: 720px) {

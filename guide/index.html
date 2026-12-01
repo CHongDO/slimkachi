@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="landscape">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>(function(){var m;try{m=localStorage.getItem("ft-mode")}catch(e){}if(m!=="day"&&m!=="night")m=matchMedia("(prefers-color-scheme: dark)").matches?"night":"day";var d=document.documentElement;d.setAttribute("data-mode",m);d.setAttribute("data-moon",Math.random()<.5?"full":"crescent")})();</script>
+  <title>파일 용량 가이드 | 슬림까치</title>
+  <meta name="description" content="한글(HWP) 문서 등 파일 용량이 커지는 이유와 줄이는 방법을 정리한 슬림까치 가이드 목록입니다.">
+  <link rel="canonical" href="https://slimkachi.pages.dev/guide/">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="alternate icon" href="../assets/favicon.ico">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="../css/scene.css">
+  <link rel="stylesheet" href="../css/page.css">
+  <link rel="stylesheet" href="../css/sitenav.css">
+  <style>
+    /* 가이드 카드: 제목 + 두 줄 요약 + 링크 */
+    .doc__body .guide-list { list-style: none; padding: 0; margin: var(--space-5) 0 0; display: grid; gap: var(--space-5); }
+    .doc__body .guide-card {
+      --bw: var(--line); --bc: var(--border);
+      margin: 0 var(--line); padding: var(--space-4);
+      background: var(--surface-2);
+      box-shadow:
+        0 calc(-1 * var(--bw)) 0 0 var(--bc), 0 var(--bw) 0 0 var(--bc),
+        calc(-1 * var(--bw)) 0 0 0 var(--bc), var(--bw) 0 0 0 var(--bc);
+    }
+    .doc__body .guide-card h2 { margin: 0 0 var(--space-2); color: var(--text); word-break: keep-all; }
+    .doc__body .guide-card p { margin: 0 0 var(--space-3); }
+    .doc__body .guide-card p:last-child { margin: 0; }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "슬림까치",
+        "item": "https://slimkachi.pages.dev/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "가이드 목록",
+        "item": "https://slimkachi.pages.dev/guide/"
+      }
+    ]
+  }
+  </script>
+</head>
+<body class="doc">
+  <div class="scene" aria-hidden="true">
+    <div class="scene__sky"></div>
+    <div class="scene__night">
+      <div class="scene__stars"><i></i><i></i><i></i><i></i></div>
+      <div class="scene__meteor"></div>
+      <div class="scene__moon"><canvas width="56" height="56"></canvas></div>
+    </div>
+    <div class="scene__day">
+      <div class="scene__clouds"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+    </div>
+    <div class="scene__far" data-depth="0.04"></div>
+    <div class="scene__props scene__props--far" data-depth="0.05"><b><i></i></b><b><i></i></b></div>
+    <div class="scene__haze" data-depth="0.05"></div>
+    <div class="scene__near" data-depth="0.08"></div>
+    <div class="scene__props scene__props--near" data-depth="0.02"><b><i></i></b><b><i></i></b></div>
+    <div class="scene__ground"></div>
+    <div class="scene__fx"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="doc__wrap">
+    <!-- 이동 경로 (JSON-LD BreadcrumbList 와 같은 내용) -->
+    <nav class="crumbs" aria-label="이동 경로"><ol><li><a href="../">슬림까치</a></li><li><span aria-current="page">가이드 목록</span></li></ol></nav>
+    <article class="doc__card">
+      <div class="doc__titlebar">가이드</div>
+      <div class="doc__body">
+        <h1>파일 용량 가이드</h1>
+        <p class="doc__meta">파일이 커지는 이유와 줄이는 방법을 정리한 글 모음</p>
+
+        <!-- 새 글은 <li class="guide-card"> 하나를 맨 위에 추가: 제목 + 두 줄 요약 + 링크 -->
+        <ul class="guide-list">
+          <li class="guide-card">
+            <h2>한글(HWP) 파일이 큰 이유와 그림 용량 줄이는 법</h2>
+            <p>한글 문서가 수십 MB로 커지는 이유를 설명합니다.<br>
+            한글 2024에서 문서 안 그림 용량을 줄이는 순서를 정리했습니다.</p>
+            <p><a href="hwp">한글 그림 용량 줄이기 가이드 →</a></p>
+          </li>
+        </ul>
+
+        <a class="doc__back" href="../">← 도구로 돌아가기</a>
+      </div>
+    </article>
+    <!-- ====== 이런 것도 할 수 있어요 — 모든 페이지에 같은 조각(JS 로 끼우지 않음). 고칠 때는 모든 페이지를 함께 ====== -->
+    <nav class="more-tools" aria-labelledby="more-tools-title">
+      <h2 class="more-tools__title" id="more-tools-title">이런 것도 할 수 있어요</h2>
+      <ul>
+        <li><a href="../">사진 용량 줄이기</a></li>
+        <li><a href="../pdf-split/">PDF 나누기</a></li>
+        <li><a href="../pdf-merge/">PDF 합치기</a></li>
+        <li><a href="../pdf-compress/">PDF 용량 줄이기</a></li>
+        <li><a href="../hwp-compress/">한글 파일 용량 줄이기</a></li>
+        <li><a href="hwp">한글 그림 용량 줄이기 가이드</a></li>
+      </ul>
+    </nav>
+    <p class="doc__notice">파일은 브라우저 안에서만 처리되며 서버로 전송되지 않습니다.</p>
+    <p class="doc__nav">
+      <a href="../pages/about">사이트 소개</a> · <a href="../pages/features">기능 소개</a> · <a href="../pages/updates">업데이트 소식</a> · <a href="./">가이드 목록</a> · <a href="../pages/contact">문의하기</a> · <a href="../pages/privacy">개인정보처리방침</a>
+    </p>
+  </div>
+  <script type="module">import { initTheme } from "../js/theme.js"; initTheme();</script>
+</body>
+</html>

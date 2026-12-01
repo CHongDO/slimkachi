@@ -122,7 +122,8 @@ js/game/                      ★ 까치런(미니게임) — 헤더 [까치런]
   rules.js                    규칙·물리 (DOM 없음, 고정 간격 1/120초, 칸 단위) — 노드에서 시뮬레이션 가능
   sprites.js                  칸 그림: 까치 두 마리는 magpie.js SPECIES 재사용(+ 갓·두루마리 조각, 펼쳐진 두루마리), 장독대·돌탑·짚단·방패연은 새로 그림
 css/game.css                  까치런 스타일 (처음 열 때 불러옴). 색 = --magpie-* · --kr-*(theme.css, 밤엔 어둡게)
-pages/                        about / features / privacy / updates(업데이트 소식, 최신이 위) (애드센스 심사용)
+pages/                        about / features / privacy / contact(문의하기) / updates(업데이트 소식, 최신이 위) (애드센스 심사용)
+guide/index.html              가이드 목록(/guide/) — 글이 늘면 <li class="guide-card"> 하나만 추가
 guide/hwp.html                한글 그림 용량 줄이기 가이드 (한글 2024 에서 직접 하는 방법. 바로 하기는 /hwp-compress/)
 robots.txt sitemap.xml        SEO
 ```
@@ -141,14 +142,14 @@ robots.txt sitemap.xml        SEO
 
 ## 사이트 주소·링크 규칙 (검색용)
 - **주소는 리디렉션 없는 최종 형태만**(Cloudflare Pages 는 .html 을 확장자 없는 주소로 308 리디렉션한다):
-  `/pages/about` `/pages/features` `/pages/privacy` `/pages/updates` `/guide/hwp` (확장자 없음),
-  폴더형은 끝 슬래시 `/pdf-split/` `/pdf-merge/` `/pdf-compress/` `/hwp-compress/` `/en/` `/ja/`, 처음 화면은 `/`(index.html 을 쓰지 않음).
+  `/pages/about` `/pages/features` `/pages/privacy` `/pages/updates` `/pages/contact` `/guide/hwp` (확장자 없음),
+  폴더형은 끝 슬래시 `/pdf-split/` `/pdf-merge/` `/pdf-compress/` `/hwp-compress/` `/guide/` `/en/` `/ja/`, 처음 화면은 `/`(index.html 을 쓰지 않음).
   canonical·og:url·JSON-LD·sitemap·모든 <a href> 가 이 형태. 상대 경로도 결과가 이 형태여야 한다(예: pages/ 안에서는 href="about").
-- **'이런 것도 할 수 있어요' 블록(nav.more-tools)** 은 메인·입구 4개·가이드·about·features·privacy·updates 의 HTML 에 직접 쓴다
+- **'이런 것도 할 수 있어요' 블록(nav.more-tools)** 은 메인·입구 4개·가이드·가이드 목록·about·features·privacy·contact·updates 의 HTML 에 직접 쓴다
   (JS 로 끼우지 않음 — 검색엔진이 읽게). 순서: 사진 용량 줄이기(/) · PDF 나누기 · PDF 합치기 · PDF 용량 줄이기 · 한글 파일 용량 줄이기 ·
   한글 그림 용량 줄이기 가이드. 지금 페이지는 링크 대신 `<span aria-current="page">`.
   **★ 블록을 고칠 때는 모든 페이지를 함께 고칠 것**(항목·이름·순서가 페이지마다 같아야 함). en/ja 에는 없음(한국어 페이지 묶음).
-- **이동 경로(nav.crumbs)**: 메인·en·ja 를 뺀 모든 페이지 맨 위 '슬림까치 › 페이지 이름' + 같은 내용의 JSON-LD BreadcrumbList.
+- **이동 경로(nav.crumbs)**: 메인·en·ja 를 뺀 모든 페이지 맨 위 '슬림까치 › 페이지 이름'(가이드 글은 '슬림까치 › 가이드 목록 › 글 이름') + 같은 내용의 JSON-LD BreadcrumbList.
 - 새 페이지를 만들면: 위 블록·이동 경로 넣기, 다른 모든 페이지의 블록에 항목 추가(필요하면), sitemap.xml, 푸터·doc__nav 링크.
 
 ## 다국어 (ko / en / ja)
