@@ -1242,7 +1242,7 @@ export default {
       else {
         const n = item.info.images || 0, m = item.info.compressible || 0;
         cnt.textContent = n === 0 ? tx('ws.080')
-          : tx('ws.081', { n }) + (m < n ? tx('ws.082', { m }) : '');
+          : tx('ws.081', { n }) + (m < n ? tx(item.info.docType === 'hwp' ? 'ws.323' : 'ws.082', { m }) : '');
       }
       cnt.classList.toggle('ws-hint--warn', !!(item && item.info.secure));
     }
@@ -2354,7 +2354,7 @@ function template(lim, intent = '') {
       <div class="ws-drop__inner">
         <span class="ws-drop__icon">${icon('upload', 30)}</span>
         <strong>${tx('ws.143')}</strong>
-        <span class="muted ws-drop__limit">${tx('ws.144', { count: lim.count, p: mbText(lim.total), p1: mpText(lim.maxPixels), p2: mbText(lim.maxPdfFile) })}</span>
+        <span class="muted ws-drop__limit">${tx(lim.maxDocFile === lim.maxPdfFile ? 'ws.144' : 'ws.324', { count: lim.count, p: mbText(lim.total), p1: mpText(lim.maxPixels), p2: mbText(lim.maxPdfFile), p3: mbText(lim.maxDocFile) })}</span>
       </div>
       <input id="ws-file" type="file" accept="${ACCEPT}" multiple hidden>
     </div>

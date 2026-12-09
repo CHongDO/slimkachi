@@ -126,11 +126,12 @@
         <ol>
           <li><strong>형식 확인</strong> — 확장자와 파일 시그니처(ZIP / 복합 파일)를 함께 확인합니다. 한글 97 이전 형식(HWP 3.0)과 예전 .doc·.ppt·.xls는 지원하지 않습니다.</li>
           <li><strong>보안 문서 거르기</strong> — 암호가 걸린 문서, 배포용 문서, DRM 보안 문서, 전자 서명된 문서는 처리하지 않고 이유를 안내합니다.</li>
-          <li><strong>사진만 다시 압축</strong> — HWPX는 <code>BinData/</code>, DOCX·PPTX·XLSX는 <code>word/media/</code>·<code>ppt/media/</code>·<code>xl/media/</code>, HWP는 BinData 스토리지의 JPG·PNG만 꺼내 사진 엔진(자동 화질 탐색)으로 같은 형식으로 압축합니다. 결과가 원본보다 클 때는 그 사진을 바꾸지 않습니다. 회전 정보가 있는 JPG, 인쇄용 CMYK JPG, GIF·BMP, 도형·벡터 그림(EMF·WMF·SVG)은 그대로 둡니다.</li>
+          <li><strong>사진만 다시 압축</strong> — HWPX는 <code>BinData/</code>, DOCX·PPTX·XLSX는 <code>word/media/</code>·<code>ppt/media/</code>·<code>xl/media/</code>, HWP는 BinData 스토리지의 JPG·PNG만 꺼내 사진 엔진(자동 화질 탐색)으로 같은 형식으로 압축합니다. 결과가 원본보다 클 때는 그 사진을 바꾸지 않습니다. 회전 정보가 있는 JPG, 인쇄용 CMYK JPG, GIF, 도형·벡터 그림(EMF·WMF·SVG)은 그대로 둡니다.</li>
+          <li><strong>한글(HWP) 문서의 BMP 그림도 줄입니다</strong> (HWPX 등은 준비 중) — 압축이 없는 BMP를 PNG(무손실)와 JPG(화질 기준을 통과한 것만) 중 더 작은 쪽으로 바꿉니다. JPG는 PNG보다 5% 이상 작을 때만 고르고, 투명한 부분이 있는 BMP는 PNG로만 바꿉니다. 문서 안의 그림 기록(확장자)도 함께 고치며, 기록을 찾지 못한 그림은 건드리지 않습니다.</li>
           <li><strong>나머지는 그대로</strong> — 글자·표·서식·쪽 구성이 담긴 항목은 바이트 하나 바꾸지 않고 그대로 복사합니다. 항목 이름과 순서도 그대로이며, HWPX의 <code>mimetype</code> 항목은 맨 앞·무압축으로 둡니다.</li>
           <li><strong>손해 보지 않기</strong> — 문서 전체가 거의 줄지 않으면 "줄일 사진이 거의 없는 문서입니다"라고 알려 드리고 원본을 그대로 둡니다.</li>
         </ol>
-        <p>결과 화면에는 원본→결과 용량과 감소율, 줄인 사진 수, 문서 안 가장 큰 사진 하나의 전후 비교가 나옵니다. 문서 자체 미리보기는 없으니 <strong>결과 문서를 한글·오피스에서 열어 확인</strong>해 주시고, <strong>원본은 따로 보관</strong>하세요. 내보내기 파일 이름은 같은 확장자(<code>원본이름_min.hwp</code>)입니다. 문서는 한 개에 80MB(메모리가 넉넉한 기기는 150MB)까지 올릴 수 있습니다.</p>
+        <p>결과 화면에는 원본→결과 용량과 감소율, 줄인 사진 수, 문서 안 가장 큰 사진 하나의 전후 비교가 나옵니다. 문서 자체 미리보기는 없으니 <strong>결과 문서를 한글·오피스에서 열어 확인</strong>해 주시고, <strong>원본은 따로 보관</strong>하세요. 내보내기 파일 이름은 같은 확장자(<code>원본이름_min.hwp</code>)입니다. 문서는 한 개에 80MB(메모리가 넉넉한 기기는 300MB)까지 올릴 수 있습니다.</p>
 
         <h2>PDF 설정</h2>
         <h3>압축 모드</h3>

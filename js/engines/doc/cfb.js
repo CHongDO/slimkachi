@@ -154,10 +154,37 @@ export function readCfb(u8) {
 /** 경로로 항목 찾기 */
 export const findEntry = (cfb, path) => cfb.entries.find((e) => e.path === path) || null;
 
+/* 규격의 이름 순서: 짧은 이름이 앞, 길이가 같으면 글자마다 대문자로 비교 */
+function cfbCompare(a, b) {
+  if (a.length !== b.length) return a.length - b.length;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i].toUpperCase().charCodeAt(0), y = b[i].toUpperCase().charCodeAt(0);
+    if (x !== y) return x - y;
+  }
+  return 0;
+}
+
+/**
+ * 항목 이름을 바꿔도 되는지: 글자 수가 같고, 같은 스토리지 안 다른 항목들과의 순서(트리 정렬)가 그대로일 때만.
+ * (트리 연결은 원본을 복사하므로 순서가 바뀌면 깨진 파일이 된다)
+ */
+export function canRename(cfb, index, newName) {
+  const e = cfb.entries[index];
+  if (!e || !e.path || e.type !== 2 || newName.length !== e.name.length || !/^[\x20-\x7e]+$/.test(newName)) return false;
+  const dir = e.path.slice(0, e.path.length - e.name.length);
+  for (const s of cfb.entries) {
+    if (s === e || !s.path || s.path.slice(0, s.path.length - s.name.length) !== dir) continue;
+    const before = Math.sign(cfbCompare(e.name, s.name)), after = Math.sign(cfbCompare(newName, s.name));
+    if (before !== after || after === 0) return false;
+  }
+  return true;
+}
+
 /**
  * 다시 쓰기. repl: Map<항목 번호, 새 내용>. 나머지 스트림은 원본 내용 그대로.
+ * renames: Map<항목 번호, 새 이름> — canRename 으로 확인한 것만 (이름 글자 칸만 고침, 길이·트리는 원본 그대로).
  */
-export function writeCfb(cfb, repl) {
+export function writeCfb(cfb, repl, renames = new Map()) {
   const { S, MS, cutoff, entries, major } = cfb;
   const per = S / 4;
   const datas = entries.map((e, i) => (e.type === 2 ? (repl.get(i) || cfb.data(i)) : null));
@@ -245,6 +272,11 @@ export function writeCfb(cfb, repl) {
   entries.forEach((e, i) => {
     const o = dirBase + i * 128;
     out.set(e.raw, o);
+    const rn = renames.get(i);
+    if (rn !== undefined) {
+      if (rn.length !== e.name.length) throw new Error('rename length mismatch');
+      for (let k = 0; k < rn.length; k++) ov.setUint16(o + k * 2, rn.charCodeAt(k), true);
+    }
     if (e.type === 2) {
       const d = datas[i];
       const start = !d.length ? END : miniStart.has(i) ? miniStart.get(i) : regStart.get(i);

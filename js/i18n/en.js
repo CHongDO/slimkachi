@@ -328,6 +328,8 @@ export default {
   'ws.320': 'Text stays selectable — only images get lighter.',
   'ws.321': 'Compress HWP files',
   'ws.322': 'Only the photos inside HWP·HWPX are reduced.',
+  'ws.323': ' ({m} of them JPG/PNG/BMP that can be shrunk)',
+  'ws.324': 'On this device: up to {count} files · {p} at once · photos up to about {p1} · PDFs up to {p2} and documents up to {p3} · Files are never sent to a server',
 
   // Shell
   'app.001': 'Couldn’t load the screen. ({id})',
@@ -424,6 +426,7 @@ export default {
   'doc.003': 'Repacking the document',
   'doc.004': 'There’s almost nothing to shrink in this document — the original was kept',
   'doc.005': '{compressed} photo(s) in the document shrunk (text, tables and formatting unchanged)',
+  'doc.006': '{n} BMP image(s) converted to PNG/JPG (PNG {png} · JPG {jpg})',
   'docopen.001': 'Hangul',
   'docopen.002': 'Word',
   'docopen.003': 'PowerPoint',

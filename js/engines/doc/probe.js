@@ -10,12 +10,14 @@ import { openDoc } from './open.js';
 export async function probeDoc(file) {
   const u8 = new Uint8Array(await file.arrayBuffer());
   const doc = await openDoc(u8, file.name);
-  const photos = doc.images.filter((im) => /\.(jpe?g|png)$/i.test(im.name));
+  // 줄일 수 있는 그림: JPG·PNG, 한글(HWP 5.0)은 BMP 도 (PNG·JPG 로 바꿔서)
+  const can = doc.ext === 'hwp' ? /\.(jpe?g|png|bmp)$/i : /\.(jpe?g|png)$/i;
+  const photos = doc.images.filter((im) => can.test(im.name));
   return {
     doc: true,
     docType: doc.ext,
     images: doc.images.length,                       // 사진으로 보이는 항목 (BMP·GIF 포함)
-    compressible: photos.length,                     // 줄일 수 있는 JPG·PNG
+    compressible: photos.length,                     // 줄일 수 있는 JPG·PNG (HWP 는 BMP 포함)
     photoBytes: photos.reduce((n, im) => n + (im.size || 0), 0),
   };
 }

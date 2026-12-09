@@ -24,7 +24,7 @@ export const LIMITS = {
   // photo = 사진 위험 계수 한도 · pdf·doc = PDF·문서 파일 용량 한도 · count·total = 목록 전체 개수·파일 용량 합
   // splitParts = PDF 나누기 한 번에 만들 수 있는 결과 파일 수 (나눈 파일은 목록 개수 한도와 따로, 용량 합에는 포함)
   base:  { photo: 300 * MB, pdf: 80 * MB,  doc: 80 * MB,  count: 30, total: 300 * MB, splitParts: 100 },   // 모든 기기
-  roomy: { photo: 600 * MB, pdf: 150 * MB, doc: 150 * MB, count: 50, total: 500 * MB, splitParts: 200 },   // deviceMemory ≥ ROOMY_MEMORY_GB
+  roomy: { photo: 600 * MB, pdf: 150 * MB, doc: 300 * MB, count: 50, total: 500 * MB, splitParts: 200 },   // deviceMemory ≥ ROOMY_MEMORY_GB
 };
 
 /**

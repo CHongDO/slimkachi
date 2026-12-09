@@ -37,6 +37,11 @@ export function photoType(b) {
   return null;
 }
 
+/** BMP 인지 (한글 HWP 5.0 에서만 PNG·JPG 로 바꿔 줄인다) */
+export function isBmp(b) {
+  return b.length > 54 && b[0] === 0x42 && b[1] === 0x4d;
+}
+
 /**
  * 문서를 연다.
  * @returns {{ ext, container:'zip'|'cfb', images: Array<{ key, name, size, ext }>, read(key) → Uint8Array, ... }}
@@ -117,12 +122,12 @@ function openHwp(u8, fflate) {
     .map((e) => ({ key: e.index, name: e.name, size: e.size, ext: extOf(e.name) }));
   return {
     ext: 'hwp', container: 'cfb', cfb, fflate, images, compressed: !!(props & 1),
-    // 그림 스트림: 압축(raw deflate)이면 풀어서. 풀어 보고 사진이 아니면 원래 바이트를 사진으로 본다.
+    // 그림 스트림: 압축(raw deflate)이면 풀어서. 풀어 보고 사진(JPG·PNG·BMP)이 아니면 원래 바이트를 사진으로 본다.
     readHwp: (key) => {
       const raw = cfb.data(key);
       try {
         const inflated = fflate.inflateSync(raw);
-        if (photoType(inflated)) return { data: inflated, deflated: true };
+        if (photoType(inflated) || isBmp(inflated)) return { data: inflated, deflated: true };
       } catch { /* 압축 안 된 스트림 */ }
       return { data: raw, deflated: false };
     },

@@ -96,9 +96,12 @@ js/engines/                   ★ UI 없는 처리 엔진 (워커 안에서만 i
                               (화면 쪽에서 import, 지연 로딩. 그리기는 한 줄(chain)로 한 장씩)
   doc/                        문서 용량 줄이기 (워커 전용)
     compress.js               compressDoc(file, { mode }, ctx): 사진만 꺼내 compressImage(format 'same', 모드별 긴 변 2000/2560/그대로) → 제자리
+                              (HWP 의 BMP 는 PNG·JPG 로 바꿔 넣음 — 아래 '문서 용량 줄이기 요약')
     open.js                   형식 확인(확장자+시그니처) · 보안 문서 거르기 · 사진 목록. fflate(MIT) 지연 로딩
     zip.js                    ZIP 읽기 + 바뀐 항목만 다시 쓰기(나머지는 압축 바이트 그대로 복사, CRC 직접 계산)
     cfb.js                    복합 파일(HWP 5.0) 읽기·쓰기 직접 구현 — 디렉터리 항목 128바이트 원본 복사, 시작 섹터·크기만 새로
+                              (BMP 를 바꿀 때만 이름 글자 칸도 — 같은 글자 수·형제 순서 그대로일 때만, canRename)
+    hwpDocInfo.js             HWP DocInfo 레코드에서 BIN_DATA(ID·확장자) 찾기 · 확장자 같은 글자 수로 고치기 · 다시 압축
     probe.js                  올릴 때 썸네일 워커에서: 형식·보안·사진 수만
 js/shared/                    공용 코드
   util.js                     loadCss, 용량 표기(formatBytes, changeText), renameExt
@@ -129,6 +132,7 @@ guide/photo-size.html         사진 용량 맞추기 가이드 (크기 조정 [
 guide/photos-to-pdf.html      사진을 PDF로 합치기 가이드 (합치기 → 이어서 압축하기). 관련: /pdf-merge/
                               두 글의 버튼·기능 이름은 ko.js 문구와 같아야 함 — 화면 문구를 바꾸면 함께 고칠 것
 robots.txt sitemap.xml        SEO
+tools/check_hwp.py            개발용: HWP 스트림·DocInfo BIN_DATA 확장자 일치 확인 + 원본·결과 비교 (python, olefile — 사이트와 무관)
 ```
 
 ## 기능별 입구 페이지 (data-intent)
@@ -172,7 +176,7 @@ robots.txt sitemap.xml        SEO
 ## 작업실 동작 (workspace.js)
 - 올리기 전 위험 계수(limits.js, 기준 기기 i5-6500/RAM 4GB): 사진 = 가로×세로×4×3 (헤더로 못 구하면 용량×12). PDF 는 파일 용량 그대로.
   한도 기본 사진 300MB(≈2,500만 화소)·PDF·문서 파일 80MB·목록 30개·300MB(파일 용량 합),
-  navigator.deviceMemory ≥ 8 일 때만 600MB·150MB(PDF·문서)·50개·500MB. 단일 한도 초과 = 제외, 목록 한도는 올린 순서대로 넘치는 파일부터 제외.
+  navigator.deviceMemory ≥ 8 일 때만 600MB·150MB(PDF)·300MB(문서)·50개·500MB. 단일 한도 초과 = 제외, 목록 한도는 올린 순서대로 넘치는 파일부터 제외.
   하나라도 제외되면 <dialog> 모달(.ws-modal, Esc·Enter 닫기, Tab 가둠) — 이유·해결 방법. 업로드 칸에 현재 한도 표시.
   index.html FAQ·features.html 의 한도 숫자는 정적 HTML 이므로 limits.js 를 바꾸면 함께 고칠 것.
   목록 썸네일은 항상 작은 별도 그림(사진: 썸네일 워커 128px WebP, PDF: 첫 페이지 그림에서 128px JPEG).
@@ -291,7 +295,12 @@ robots.txt sitemap.xml        SEO
 - HWP FileHeader 속성 비트: 1 암호 · 2 배포용 · 4·10 DRM · 7 전자 서명 · 8 공인인증서 암호화 → 안내(notice) 후 처리 안 함.
   암호 건 DOCX·PPTX·XLSX 는 CFB(EncryptedPackage), HWPX 암호는 META-INF/manifest.xml 의 암호 정보, 서명은 _xmlsignatures·META-INF/signatures.
   HWP BinData 스트림은 raw deflate 를 풀어 보고 사진이면 '압축됨' → 다시 같은 방식으로 압축해 넣는다.
-- 사진 규칙: JPG·PNG 만, 같은 형식으로만. 결과가 원본보다 작을 때만 교체. 회전값 있는 JPG·CMYK JPG·GIF·BMP·EMF·WMF·SVG 는 그대로.
+- 사진 규칙: JPG·PNG 만, 같은 형식으로만. 결과가 원본보다 작을 때만 교체. 회전값 있는 JPG·CMYK JPG·GIF·EMF·WMF·SVG 는 그대로.
+- BMP(HWP 5.0 만, HWPX·오피스는 그대로): 모드별 긴 변 상한 → PNG(oxipng) + JPG(searchQuality, 기준 통과만) 중 작은 것,
+  JPG 는 PNG 보다 5% 이상 작을 때만, 진짜 투명(32비트 알파가 전부 0·전부 255 가 아님)이면 PNG 만. 원본 스트림보다 작을 때만.
+  스트림 이름(BIN0007.bmp → .png/.jpg, 같은 글자 수 + cfb.canRename 으로 트리 순서 확인)과 DocInfo BIN_DATA 확장자(hwpDocInfo.js,
+  같은 글자 수로 제자리, 문서 압축이면 다시 raw deflate 후 풀어서 확인)를 함께 고친다. 하나라도 못 하면 그 그림은 건너뜀,
+  DocInfo 를 못 다시 쓰면 BMP 변경 전체를 되돌림. 그림 스트림 압축 여부는 원본 스트림을 따른다. 확인 도구: tools/check_hwp.py (olefile).
   한 장씩 처리·해제. 문서 전체가 3% 미만으로 줄면 원본 유지 + '줄일 사진이 거의 없는 문서입니다'.
 - ZIP: 바뀐 항목만 새 로컬 헤더(데이터 설명자 비트 끔)·CRC·크기, 중앙 디렉터리는 원본 레코드 복사 후 오프셋만. HWPX mimetype 은 첫 항목·STORE(원본이 압축이었어도).
 - CFB: 버전·섹터 크기 원본 따름, 4096 미만 스트림은 미니 스트림. 범용 cfb 라이브러리는 쓸 때 임시 스트림을 덧붙여 직접 구현.
