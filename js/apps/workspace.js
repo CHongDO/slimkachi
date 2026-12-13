@@ -245,10 +245,11 @@ const IDP_CHECKS = ['ws.350', 'ws.351', 'ws.352', 'ws.353', 'ws.354', 'ws.355', 
 const DEFAULTS = {
   image: {
     mode: 'size', resize: 'none', percent: '50', width: '1920', height: '1920', keepRatio: true, target: '1', targetUnit: 'MB', format: 'same', bg: '',
-    // tab: 설정 위 탭 · idp: 증명사진 설정 (crop = 돌린 화면 기준 0~1 틀, null 이면 처음 열 때 가운데)
+    // tab: 설정 위 탭 · idp: 증명사진 설정 (crop = 돌린 화면 기준 0~1 틀, null 이면 처음 열 때 가운데
+    //   guide = 정수리·턱 안내선 묶음 위치(틀 높이 대비, 0 = 권장 위치) — 안내용이라 엔진에는 넘기지 않는다)
     tab: 'basic',
     idp: { spec: 'passport', unit: 'cm', cw: '3.5', ch: '4.5', pw: '413', ph: '531', dpi: '300',
-      useTarget: false, target: '500', targetUnit: 'KB', layout: false, crop: null, rotate: 0, flip: false },
+      useTarget: false, target: '500', targetUnit: 'KB', layout: false, crop: null, guide: 0, rotate: 0, flip: false },
   },
   // tab: 설정 위 탭 · split: 나누기 설정 (text = 쪽 범위 글이 '고른 쪽'의 기준 — 썸네일 선택은 이 글을 고친다)
   pdf: { mode: 'size', tab: 'compress', split: { method: 'one', text: '', every: '2' } },
@@ -1819,10 +1820,10 @@ export default {
       const p = { ...item.settings.idp };
       const act = b.dataset.idp;
       // 돌리면 화면 모양이 바뀌므로 틀은 새 화면 가운데로 (반전은 위치만 좌우로 뒤집는다)
-      if (act === 'rotl') { p.rotate = (p.rotate + 270) % 360; p.crop = null; }
-      else if (act === 'rotr') { p.rotate = (p.rotate + 90) % 360; p.crop = null; }
+      if (act === 'rotl') { p.rotate = (p.rotate + 270) % 360; p.crop = null; p.guide = 0; }
+      else if (act === 'rotr') { p.rotate = (p.rotate + 90) % 360; p.crop = null; p.guide = 0; }
       else if (act === 'flip') { p.flip = !p.flip; if (p.crop) p.crop = { ...p.crop, x: 1 - p.crop.x - p.crop.w }; }
-      else if (act === 'reset') p.crop = null;
+      else if (act === 'reset') { p.crop = null; p.guide = 0; }
       item.settings = { ...item.settings, idp: p };
       syncIdp(item);
       showCrop(item);
@@ -2307,7 +2308,7 @@ export default {
     let zoomWidth = 0;
     // 증명사진 자르기 틀 (증명사진 탭일 때 비교 화면 대신)
     const cropEl = $('.ws-crop');
-    const cropBox = new CropBox(cropEl, { onChange: onCropChange });
+    const cropBox = new CropBox(cropEl, { onChange: onCropChange, onGuide: onGuideChange });
     let cropFor = null;   // 지금 틀에 올려 둔 항목
 
     function setSplit(pct) {
@@ -2443,6 +2444,12 @@ export default {
       item.settings.idp = { ...item.settings.idp, crop };
       if (item.id === state.selectedId && isIdp(item)) { syncIdpSource(item); renderActions(item); }
     }
+    /** 안내선 묶음 위치는 사진마다 설정에 남긴다 (엔진에는 넘기지 않으므로 '설정 바뀜'이 되지 않는다) */
+    function onGuideChange(guide) {
+      const item = cropFor;
+      if (!item || !state.items.includes(item)) return;
+      item.settings.idp = { ...item.settings.idp, guide };
+    }
     /** 고른 사진을 틀에 올린다 (같은 그림이면 다시 불러오지 않고 틀만 맞춘다) */
     async function showCrop(item) {
       if (!isIdp(item)) return;
@@ -2457,7 +2464,7 @@ export default {
         url: pv ? pv.url : '',
         ratio: spec ? spec.w / spec.h : cropBox.ratio,
         crop: item.settings.idp.crop, rotate: p.rotate, flip: p.flip,
-        guides: headGuides(spec),
+        guides: headGuides(spec), guide: item.settings.idp.guide,
       });
     }
     /** 증명사진 탭의 결과 칸: 자르기 틀 + 상태 · 표 · 안내 */

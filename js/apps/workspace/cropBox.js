@@ -7,25 +7,33 @@
    - 키보드(틀에 포커스): 화살표 이동(Shift = 크게), + 확대 · - 축소
    - 회전(90° 단위)·좌우 반전은 보여 주기만 CSS 로 돌리고, 좌표는 '돌린 화면' 기준으로 저장한다
      (엔진 idPhoto.js 가 같은 순서 — 회전 → 반전 → 자르기 — 로 원본 해상도에서 다시 자른다)
-   - 머리 길이 안내선: 정수리 범위·턱 범위 띠 (idPhotoSpecs.headGuides)
+   - 머리 길이 안내선: 정수리 범위·턱 범위 띠 (idPhotoSpecs.headGuides). 두 띠는 한 묶음 —
+     띠를 끌거나(손 모양 커서) 묶음에 포커스 후 ↑↓ 로 틀 안에서 위아래로만 같이 옮긴다.
+     간격은 틀 높이에 비례(머리 길이 기준)라 바꿀 수 없고, 위치는 틀 높이 대비 shift 라 틀을 옮기거나 키워도 같은 상대 자리.
+     처음 = 권장 위치(shift 0, 규격의 정수리 위 여백 top). 안내용일 뿐 저장 결과에는 넘기지 않는다.
    좌표 crop = { x, y, w, h } 는 돌린 화면 기준 0~1 비율. 사진 밖으로는 나가지 않는다(배경을 지어내지 않음).
    그림은 작업실이 이미 가진 미리보기 주소를 그대로 쓴다(큰 원본을 따로 디코딩하지 않음).
    ============================================================ */
 
 import { t as tx } from '../../i18n/index.js';
+import { icon } from '../../icons.js';
 
 const MIN_FRAC = 0.06;        // 틀 가로의 최소 크기 (화면 가로 대비)
 const ZOOM_STEP = 1.08;       // 휠 한 칸·+/- 한 번에 바뀌는 배율
 const KEY_STEP = 0.01;        // 화살표 한 번 이동 (화면 대비), Shift 는 5배
+const GUIDE_STEP = 0.01;      // 안내선 묶음 ↑↓ 한 번 이동 (틀 높이 대비), Shift 는 5배
 
 export class CropBox {
   /**
    * @param {HTMLElement} root  비어 있는 칸 (.ws-crop)
-   * @param {{ onChange: (crop) => void }} opts  틀이 바뀔 때마다 (끄는 중에도) 부른다
+   * @param {{ onChange: (crop) => void, onGuide?: (shift) => void }} opts
+   *   onChange = 틀이 바뀔 때마다 (끄는 중에도) · onGuide = 안내선 묶음을 옮길 때 (틀 높이 대비 shift)
    */
-  constructor(root, { onChange }) {
+  constructor(root, { onChange, onGuide }) {
     this.root = root;
     this.onChange = onChange;
+    this.onGuide = onGuide || (() => {});
+    this.shift = 0;            // 안내선 묶음 위치: 권장 위치에서 틀 높이 대비 얼마나 옮겼는지
     this.ratio = 1;            // 틀 가로/세로 (규격 픽셀 비율)
     this.rotate = 0;
     this.flip = false;
@@ -39,8 +47,11 @@ export class CropBox {
       <div class="ws-crop__stage">
         <div class="ws-crop__imgbox"><img class="ws-crop__img" alt="" draggable="false" decoding="async"></div>
         <div class="ws-crop__frame" tabindex="0" role="group" aria-label="${tx('crop.001')}" aria-describedby="ws-crop-help">
-          <span class="ws-crop__band ws-crop__band--crown" aria-hidden="true"><span>${tx('crop.002')}</span></span>
-          <span class="ws-crop__band ws-crop__band--chin" aria-hidden="true"><span>${tx('crop.003')}</span></span>
+          <div class="ws-crop__guides" tabindex="0" role="slider" aria-orientation="vertical" aria-label="${tx('crop.007')}"
+            aria-valuemin="0" aria-valuemax="100">
+            <span class="ws-crop__band ws-crop__band--crown"><span>${icon('updown', 16)}${tx('crop.002')}</span></span>
+            <span class="ws-crop__band ws-crop__band--chin"><span>${icon('updown', 16)}${tx('crop.003')}</span></span>
+          </div>
           <span class="ws-crop__mid" aria-hidden="true"></span>
           <span class="ws-crop__h" data-h="nw" aria-hidden="true"></span>
           <span class="ws-crop__h" data-h="ne" aria-hidden="true"></span>
@@ -54,6 +65,7 @@ export class CropBox {
     this.imgbox = root.querySelector('.ws-crop__imgbox');
     this.img = root.querySelector('.ws-crop__img');
     this.frame = root.querySelector('.ws-crop__frame');
+    this.guideEl = root.querySelector('.ws-crop__guides');
     this.bands = {
       crown: root.querySelector('.ws-crop__band--crown'),
       chin: root.querySelector('.ws-crop__band--chin'),
@@ -66,6 +78,7 @@ export class CropBox {
     this.stage.addEventListener('pointercancel', (e) => this.up(e));
     this.stage.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
     this.frame.addEventListener('keydown', (e) => this.key(e));
+    this.guideEl.addEventListener('keydown', (e) => this.guideKey(e));
     this.img.addEventListener('load', () => {
       this.nat = { w: this.img.naturalWidth, h: this.img.naturalHeight };
       this.root.classList.remove('is-noimg');
@@ -84,13 +97,14 @@ export class CropBox {
 
   /**
    * 그림·틀 설정. url 이 같으면 그림을 다시 불러오지 않는다.
-   * @param {{ url, ratio, crop, rotate, flip, guides }} s
+   * @param {{ url, ratio, crop, rotate, flip, guides, guide }} s  guide = 안내선 묶음 shift (없으면 권장 위치 0)
    */
   show(s) {
     this.ratio = s.ratio;
     this.rotate = s.rotate || 0;
     this.flip = !!s.flip;
     this.guides = s.guides || null;
+    this.shift = this.clampShift(+s.guide || 0);
     this.crop = s.crop ? { ...s.crop } : null;
     if (s.url !== this.url) {
       this.url = s.url;
@@ -108,6 +122,7 @@ export class CropBox {
     this.url = '';
     this.nat = null;
     this.crop = null;
+    this.shift = 0;
     this.img.removeAttribute('src');
     this.pointers.clear();
     this.drag = null;
@@ -176,14 +191,46 @@ export class CropBox {
     f.top = `${c.y * H}px`;
     f.width = `${c.w * W}px`;
     f.height = `${c.h * H}px`;
+    // 안내선 묶음: 정수리 띠 위 ~ 턱 띠 아래를 한 칸으로, 띠는 그 칸 안 비율 자리 (틀 높이에 비례 = 간격 고정)
     const g = this.guides;
+    this.guideEl.hidden = !g;
+    if (!g) return;
+    const top = g.crown[0], span = Math.max(0.01, g.chin[1] - top);
+    this.guideEl.style.top = `${(top + this.shift) * 100}%`;
+    this.guideEl.style.height = `${span * 100}%`;
     for (const k of ['crown', 'chin']) {
       const b = this.bands[k];
-      b.hidden = !g;
-      if (!g) continue;
-      b.style.top = `${g[k][0] * 100}%`;
-      b.style.height = `${Math.max(0.5, (g[k][1] - g[k][0]) * 100)}%`;
+      b.style.top = `${((g[k][0] - top) / span) * 100}%`;
+      b.style.height = `${Math.max(0.5, ((g[k][1] - g[k][0]) / span) * 100)}%`;
     }
+    // 화면 읽기: 묶음 맨 위가 틀 위에서 몇 % 인지
+    const now = Math.round((top + this.shift) * 100);
+    this.guideEl.setAttribute('aria-valuenow', String(now));
+    this.guideEl.setAttribute('aria-valuetext', tx('crop.008', { p: now }));
+  }
+
+  /** 묶음이 틀 밖으로 나가지 않는 shift 범위로 */
+  clampShift(v) {
+    const g = this.guides;
+    if (!g) return 0;
+    const lo = -g.crown[0], hi = 1 - g.chin[1];
+    return Math.min(Math.max(lo, v), Math.max(lo, hi));
+  }
+
+  setShift(v) {
+    const next = this.clampShift(v);
+    if (Math.abs(next - this.shift) < 1e-6) return;
+    this.shift = next;
+    this.paint();
+    this.onGuide(Math.round(next * 10000) / 10000);
+  }
+
+  guideKey(e) {
+    if (!this.nat || !this.guides || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    e.stopPropagation();   // 틀 이동(틀의 화살표 키)으로 번지지 않게
+    const step = GUIDE_STEP * (e.shiftKey ? 5 : 1);
+    this.setShift(this.shift + (e.key === 'ArrowUp' ? -step : step));
   }
 
   emit() {
@@ -221,8 +268,16 @@ export class CropBox {
     if (this.pointers.size > 2) return;
     const p = this.local(e);
     const h = e.target.closest('.ws-crop__h');
+    const band = !h && this.guides && e.target.closest('.ws-crop__band');
     const { w: W, h: H } = this.size;
     const c = this.crop;
+    if (band) {
+      // 안내선 묶음만 위아래로 (틀은 그대로)
+      this.drag = { type: 'guide', py: p.y, s0: this.shift, fh: c.h * H };
+      this.root.classList.add('is-guiding');
+      this.guideEl.focus({ preventScroll: true, focusVisible: false });
+      return;
+    }
     if (h) {
       // 맞은편 모서리를 고정점으로
       const d = h.dataset.h;
@@ -248,6 +303,10 @@ export class CropBox {
     const { w: W, h: H } = this.size;
     const d = this.drag;
     const c = this.crop;
+    if (d.type === 'guide') {
+      this.setShift(d.s0 + (p.y - d.py) / (d.fh || 1));
+      return;
+    }
     if (d.type === 'move') {
       const fw = c.w * W, fh = c.h * H;
       const x = Math.min(Math.max(0, d.x0 + p.x - d.px), W - fw);
@@ -284,7 +343,7 @@ export class CropBox {
       this.drag = { type: 'move', px: p.x, py: p.y, x0: this.crop.x * W, y0: this.crop.y * H };
       return;
     }
-    if (!this.pointers.size) this.drag = null;
+    if (!this.pointers.size) { this.drag = null; this.root.classList.remove('is-guiding'); }
   }
 
   wheel(e) {

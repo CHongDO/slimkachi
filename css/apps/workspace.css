@@ -793,10 +793,17 @@
   box-shadow: 0 0 0 var(--line) var(--crop-frame), 0 0 0 calc(var(--line) * 2) var(--crop-frame-edge), 0 0 0 9999px var(--crop-shade);
 }
 .ws-crop__frame:focus-visible { outline: var(--line) dashed var(--crop-frame); outline-offset: calc(var(--line) * 3); }
-.ws-crop__band { position: absolute; left: 0; right: 0; pointer-events: none; }
+/* 정수리·턱 안내선 묶음: 띠 사이(얼굴)는 틀 끌기 그대로, 띠 위에서만 손 모양으로 묶음을 위아래로 */
+.ws-crop__guides { position: absolute; left: 0; right: 0; pointer-events: none; }
+.ws-crop__guides:focus-visible { outline: var(--line) dashed var(--crop-frame); outline-offset: 0; }
+.ws-crop__band { position: absolute; left: 0; right: 0; pointer-events: auto; cursor: grab; touch-action: none; }
+/* 띠가 얇아도 잡기 쉽게 위아래로 잡는 칸을 넓힌다 (보이지 않음) */
+.ws-crop__band::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; }
+.ws-crop.is-guiding, .ws-crop.is-guiding .ws-crop__band, .ws-crop.is-guiding .ws-crop__frame { cursor: grabbing; }
 .ws-crop__band--crown { background: var(--crop-crown); }
 .ws-crop__band--chin { background: var(--crop-chin); }
 .ws-crop__band > span {
+  display: inline-flex; align-items: center; gap: var(--px);
   position: absolute; left: var(--px); top: 50%; transform: translateY(-50%);
   padding: 0 var(--px); line-height: 1.5; white-space: nowrap;
   background: var(--crop-label-bg); color: var(--crop-label-text);
@@ -819,6 +826,7 @@
 
 @media (max-width: 720px) {
   .ws-crop__h { width: 24px; height: 24px; margin: -12px; }   /* 손가락으로 잡기 쉽게 */
+  .ws-crop__band::before { top: -12px; bottom: -12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

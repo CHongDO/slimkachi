@@ -77,7 +77,7 @@ js/apps/workspace/
                               (처리 워커와 별도라 긴 처리 중에도 썸네일이 바로 나옴). 못 열면 code 'unsupported'
   pageGrid.js                 나누기 화면 쪽 썸네일 격자: 보이는 칸만 그림(IntersectionObserver), Shift+누르기 범위, 화살표 키 이동
   orderList.js                합치기 순서 목록: 손잡이 끌기(포인터 이벤트 — 터치 포함)·↑↓ 키
-  cropBox.js                  증명사진 자르기 틀: 규격 비율 고정 틀 이동·모서리 크기·휠·핀치·키보드, 머리 길이 안내선,
+  cropBox.js                  증명사진 자르기 틀: 규격 비율 고정 틀 이동·모서리 크기·휠·핀치·키보드, 머리 길이 안내선(정수리·턱 띠 한 묶음 — 틀 안에서 위아래로만 끌기·↑↓, 간격은 틀 크기 비례, 안내용),
                               90° 회전·좌우 반전은 CSS 로만 보여 주고 좌표(0~1)는 돌린 화면 기준 (작업 계획 docs/plan-id-photo.md)
 js/engines/                   ★ UI 없는 처리 엔진 (워커 안에서만 import, DOM 사용 금지)
   imageCompress.js            compressImage(file, { mode, format, maxDim }, ctx)  사진 용량 줄이기
