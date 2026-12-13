@@ -14,6 +14,8 @@
    - PDF 는 설정 위 탭 [압축] [나누기]. 탭마다 상태가 따로라 나누어도 압축 결과는 그대로 남는다.
      나눈 파일·합친 파일은 목록에 새 항목(item.made)으로 들어가 그대로 내보내거나 이어서 압축할 수 있다.
    - 합치기: 목록 체크박스로 PDF·사진을 2개 이상 고르고 [합치기] → 왼쪽이 합치기 화면(순서·여백·이름)으로 바뀐다.
+   - 사진은 설정 위 탭 [용량·크기] [증명사진]. 증명사진 탭이면 오른쪽 칸이 자르기 틀(cropBox.js)이 되고,
+     만든 사진(+ 인화용 배치)은 원본 아래 새 항목(item.made.by 'idphoto')으로 들어간다. 상태는 item.idphoto 에 따로.
    파일은 브라우저 메모리 안에서만 다뤄지고 서버로 전송되지 않습니다.
    ============================================================ */
 
@@ -25,6 +27,8 @@ import { currentLimits, assess, mbText, mpText, mergeEstimate } from '../shared/
 import { parseRanges, formatRanges, splitGroups, fileLabel, groupColor } from '../shared/pageRanges.js';
 import { PageGrid } from './workspace/pageGrid.js';
 import { sortable } from './workspace/orderList.js';
+import { CropBox } from './workspace/cropBox.js';
+import { ID_SPECS, CUSTOM, resolveSpec, headGuides, printLayout, sheetPx, specTag } from '../shared/idPhotoSpecs.js';
 import { t as tx } from '../i18n/index.js';
 
 const FFLATE_URL = 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js';
@@ -185,10 +189,41 @@ const PDF_TABS = [
   { id: 'compress', label: tx('ws.190') },
   { id: 'split', label: tx('ws.191') },
 ];
+/* 사진 탭 [용량·크기] [증명사진] — 탭 목록은 종류마다 (renderTabs 가 고른 파일 종류에 맞춰 버튼을 바꾼다) */
+const IMAGE_TABS = [
+  { id: 'basic', label: tx('ws.325') },
+  { id: 'idphoto', label: tx('ws.326') },
+];
+const TABS = { pdf: PDF_TABS, image: IMAGE_TABS };
+const TAB_LABEL = { pdf: tx('ws.260'), image: tx('ws.376') };
+
+/* 증명사진: 규격 목록(js/shared/idPhotoSpecs.js) · 용량 목표 버튼 */
+const SPEC_OPTS = [
+  ...ID_SPECS.map((s) => ({ id: s.id, label: `${tx(s.label)} (${s.cm[0]}×${s.cm[1]}cm)` })),
+  { id: CUSTOM.id, label: tx(CUSTOM.label) },
+];
+const IDP_UNITS = [
+  { id: 'cm', label: 'cm' },
+  { id: 'px', label: 'px' },
+];
+const IDP_TARGETS = [
+  { kb: 100, label: '100KB' },
+  { kb: 200, label: '200KB' },
+  { kb: 500, label: '500KB' },
+  { kb: 1000, label: '1MB' },
+];
+/** 제출 전 확인 목록 (안내만 — 사진을 바꾸지 않는다) */
+const IDP_CHECKS = ['ws.350', 'ws.351', 'ws.352', 'ws.353', 'ws.354', 'ws.355', 'ws.356'];
 
 // bg(JPG 투명 배경 채우기 색)의 기본값은 mount 때 theme.css 의 --jpg-fill-default 에서 읽는다
 const DEFAULTS = {
-  image: { mode: 'size', resize: 'none', percent: '50', width: '1920', height: '1920', keepRatio: true, target: '1', targetUnit: 'MB', format: 'same', bg: '' },
+  image: {
+    mode: 'size', resize: 'none', percent: '50', width: '1920', height: '1920', keepRatio: true, target: '1', targetUnit: 'MB', format: 'same', bg: '',
+    // tab: 설정 위 탭 · idp: 증명사진 설정 (crop = 돌린 화면 기준 0~1 틀, null 이면 처음 열 때 가운데)
+    tab: 'basic',
+    idp: { spec: 'passport', unit: 'cm', cw: '3.5', ch: '4.5', pw: '413', ph: '531', dpi: '300',
+      useTarget: false, target: '500', targetUnit: 'KB', layout: false, crop: null, rotate: 0, flip: false },
+  },
   // tab: 설정 위 탭 · split: 나누기 설정 (text = 쪽 범위 글이 '고른 쪽'의 기준 — 썸네일 선택은 이 글을 고친다)
   pdf: { mode: 'size', tab: 'compress', split: { method: 'one', text: '', every: '2' } },
   doc: { mode: 'size' },
@@ -228,6 +263,37 @@ function splitOptions(item, s = item.settings) {
 }
 /** PDF 에서 지금 보고 있는 탭 */
 const pdfTab = (item) => (item && item.kind === 'pdf' ? item.settings.tab || 'compress' : null);
+/** 사진에서 지금 보고 있는 탭 (증명사진으로 만든 파일에는 탭이 없다 — 증명사진을 다시 증명사진으로 만들 일은 없음) */
+const imgTab = (item) => (item && item.kind === 'image' && !(item.made && item.made.by === 'idphoto') ? item.settings.tab || 'basic' : null);
+const tabOf = (item) => pdfTab(item) || imgTab(item);
+const isIdp = (item) => imgTab(item) === 'idphoto';
+
+/** 증명사진 용량 목표 (바이트, 꺼져 있으면 0) */
+const idpTarget = (p) => (p.useTarget && num(p.target) > 0 ? Math.round(num(p.target) * UNIT[p.targetUnit]) : 0);
+/** 틀 좌표는 소수 넷째 자리까지만 (같은 틀이면 같은 키 — '설정 바뀜'이 정확하게) */
+const round4 = (v) => Math.round(v * 10000) / 10000;
+/** 증명사진 설정 → 엔진 옵션 (규격이 잘못됐으면 null) */
+function idpOptions(item, s = item.settings, colors = {}) {
+  const p = s.idp;
+  const spec = resolveSpec(p);
+  if (!spec) return null;
+  const c = p.crop;
+  return {
+    engine: 'idphoto',
+    crop: c ? { x: round4(c.x), y: round4(c.y), w: round4(c.w), h: round4(c.h) } : null,
+    rotate: p.rotate || 0, flip: !!p.flip,
+    out: { w: spec.w, h: spec.h, dpi: spec.dpi },
+    targetBytes: idpTarget(p), layout: !!p.layout,
+    bg: colors.bg || '', cut: colors.cut || '',
+  };
+}
+/** 증명사진 설정 확인: { text, block } */
+function idpCheck(s) {
+  const p = s.idp;
+  if (!resolveSpec(p)) return { text: tx('ws.335', { min: CUSTOM.minPx, max: CUSTOM.maxPx, dmin: CUSTOM.minDpi, dmax: CUSTOM.maxDpi }), block: true };
+  if (p.useTarget && idpTarget(p) < MIN_TARGET) return { text: tx('ws.375'), block: true };
+  return null;
+}
 
 /** 설정 확인: { text, block } — block 이면 적용 불가 */
 function checkSettings(kind, s) {
@@ -289,6 +355,10 @@ export default {
     // JPG 투명 배경 채우기 기본색 (theme.css 변수 — 색값을 여기 적지 않는다)
     const fillDefault = (getComputedStyle(document.documentElement).getPropertyValue('--jpg-fill-default').trim() || '').toLowerCase();
     DEFAULTS.image.bg = /^#[0-9a-f]{6}$/.test(fillDefault) ? fillDefault : DEFAULTS.image.bg;
+    // 증명사진: 투명 부분·인화 용지 바탕 = JPG 채우기 기본색, 인화용 배치의 자르기선 = --idphoto-cutline
+    const cutLine = (getComputedStyle(document.documentElement).getPropertyValue('--idphoto-cutline').trim() || '').toLowerCase();
+    const idpColors = { bg: DEFAULTS.image.bg, cut: /^#[0-9a-f]{6}$/.test(cutLine) ? cutLine : '' };
+    const idpOpts = (item) => idpOptions(item, item.settings, idpColors);
     // AVIF 저장은 이 브라우저가 AVIF 를 열 수 있을 때만 (결과 비교·화질 검증에 필요). 인코더는 WASM.
     let avifOk = false;
     (async () => {
@@ -392,9 +462,11 @@ export default {
         result: null, blob: null, outUrl: null, origUrl: null, thumbUrl: null, previewUrl: null,
         previews: {}, info: {}, exported: false, notice: false,
         probing: kind !== 'pdf', // 사진·문서는 실제로 열리는지 확인이 끝나야 설정·적용 가능
-        made: null,              // 나누기·합치기로 만든 파일이면 { by: 'split'|'merge', from?: 원본 id, fromName? }
+        made: null,              // 나누기·합치기·증명사진으로 만든 파일이면 { by: 'split'|'merge'|'idphoto', from?: 원본 id, fromName? }
         // PDF 나누기 탭의 상태 (압축 결과와 따로) — result = { pages, counts, size, partIds, lost }
         split: kind === 'pdf' ? { job: null, applied: null, status: 'idle', pct: 0, stage: '', result: null, notice: false } : null,
+        // 사진 증명사진 탭의 상태 (압축 결과와 따로) — result = 엔진 결과(바이트 뺌) + partIds(만든 항목 id)
+        idphoto: kind === 'image' ? { job: null, applied: null, status: 'idle', pct: 0, stage: '', result: null, notice: false } : null,
         pageThumbs: null,        // 나누기 화면 쪽 썸네일 Map(n → { blob, url })
       };
       item.el = createRow(item);
@@ -433,13 +505,14 @@ export default {
     }
 
     /**
-     * 나누기·합치기로 만든 PDF 를 목록에 넣는다 (한도 검사는 만들기 전에 했다).
+     * 나누기·합치기로 만든 PDF, 증명사진으로 만든 사진을 목록에 넣는다 (한도 검사는 만들기 전에 했다).
      * after = 이 항목 바로 아래에(나눈 파일은 원본 아래 차례로) · thumb = 이미 그린 첫 쪽 썸네일 Blob
+     * kind 'image' 면 썸네일 워커가 열어 보고 썸네일·크기를 채운다 (다른 사진과 똑같이 이어서 줄일 수 있다)
      */
-    function addMade(file, made, { pages, after = null, thumb = null } = {}) {
-      const item = makeItem(file, 'pdf');
+    function addMade(file, made, { pages, after = null, thumb = null, kind = 'pdf' } = {}) {
+      const item = makeItem(file, kind);
       item.made = made;
-      item.info.pages = pages;
+      if (pages) item.info.pages = pages;
       const idx = after ? state.items.indexOf(after) : -1;
       if (idx >= 0) {
         let at = idx + 1;
@@ -451,7 +524,8 @@ export default {
         state.items.push(item);
         list.appendChild(item.el);
       }
-      if (thumb) setThumb(item, URL.createObjectURL(thumb));
+      if (kind === 'image') thumbs.add({ id: item.id, file, options: {} });
+      else if (thumb) setThumb(item, URL.createObjectURL(thumb));
       else listIO.observe(item.el);   // 목록에 보일 때만 그린다 (100개로 나눠도 그리기 줄이 밀리지 않게)
       renderRow(item);
       return item;
@@ -651,8 +725,8 @@ export default {
       dropPreview(item, 'after');
     }
 
-    /** track: 'main'(항목 자체 처리) | 'split'(나누기 탭) — 각자 job·status·pct·stage 를 따로 갖는다 */
-    const trackOf = (item, track) => (track === 'split' ? item.split : item);
+    /** track: 'main'(항목 자체 처리) | 'split'(나누기 탭) | 'idphoto'(증명사진 탭) — 각자 job·status·pct·stage 를 따로 갖는다 */
+    const trackOf = (item, track) => (track === 'split' ? item.split : track === 'idphoto' ? item.idphoto : item);
 
     function stopJob(item, track = 'main') {
       const t = trackOf(item, track);
@@ -676,6 +750,7 @@ export default {
 
     function applyTo(item) {
       if (pdfTab(item) === 'split') return startSplit(item);
+      if (isIdp(item)) return startIdp(item);
       const chk = checkSettings(item.kind, item.settings);
       if ((chk && chk.block) || item.probing) return false;
       start(item, toOptions(item));
@@ -684,6 +759,7 @@ export default {
 
     function revert(item) {
       if (pdfTab(item) === 'split') { clearSplit(item); return; }
+      if (isIdp(item)) { clearIdp(item); return; }
       stopJob(item);
       clearResult(item);
       item.applied = null;
@@ -733,6 +809,49 @@ export default {
       renderAll();
     }
 
+    /* ---------- 증명사진 (증명사진 탭 전용 상태 — 압축 결과는 건드리지 않는다) ---------- */
+    function startIdp(item) {
+      const chk = idpCheck(item.settings);
+      if ((chk && chk.block) || item.probing) return false;
+      const options = idpOpts(item);
+      if (!options) return false;
+      const ip = item.idphoto;
+      stopJob(item, 'idphoto');
+      ip.applied = keyOf(options);
+      ip.job = ++jobSeq;
+      jobs.set(ip.job, { item, track: 'idphoto' });
+      Object.assign(ip, { status: 'queued', pct: 0, stage: tx('ws.049'), notice: false });
+      // 증명사진은 늘 원본에서 (압축한 결과를 다시 자르면 화질만 잃는다)
+      pool.add({ id: ip.job, file: item.file, options });
+      return true;
+    }
+    /** 이 사진에서 만든 증명사진 파일을 목록에서 지운다 (다시 만들기·만든 파일 지우기) */
+    function removeIdpParts(item) {
+      item.idphoto.result = null;   // forgetPart 가 지울 때마다 원본 상태를 고치지 않게 먼저 떼어 둔다
+      for (const it of [...state.items]) if (it.made && it.made.by === 'idphoto' && it.made.from === item.id) removeItem(it.id, { quiet: true });
+    }
+    function clearIdp(item) {
+      stopJob(item, 'idphoto');
+      removeIdpParts(item);
+      Object.assign(item.idphoto, { applied: null, status: 'idle', pct: 0, stage: '', result: null, notice: false });
+    }
+    function onIdpDone(item, r) {
+      removeIdpParts(item);
+      const spec = resolveSpec(item.settings.idp) || { id: 'custom', w: r.width, h: r.height, dpi: r.dpi, cm: [0, 0] };
+      const base = baseName(item.file.name);
+      const tag = specTag(spec);
+      const ids = [];
+      for (const part of r.parts) {
+        const name = part.role === 'sheet' ? `${base}_print4x6_${tag}.jpg` : `${base}_idphoto_${tag}.jpg`;
+        const file = new File([part.bytes], name, { type: 'image/jpeg' });
+        const made = { by: 'idphoto', from: item.id, fromName: item.file.name, role: part.role, count: part.count || 0, cm: spec.cm, dpi: part.role === 'sheet' ? 300 : r.dpi };
+        ids.push(addMade(file, made, { after: item, kind: 'image' }).id);
+      }
+      const { parts, ...rest } = r;
+      item.idphoto.result = { ...rest, partIds: ids, sizes: parts.map((p) => p.size) };
+      renderAll();
+    }
+
     function onWorkerMessage(msg) {
       const ref = jobs.get(msg.id);
       if (!ref) return; // 지워졌거나 다시 적용된 작업
@@ -752,10 +871,10 @@ export default {
       jobs.delete(msg.id);
       t.job = null;
       if (msg.code === 'encrypted') item.info.encrypted = true;   // 합치기 고를 때 미리 알린다
-      if (ref.track === 'split') {
+      if (ref.track === 'split' || ref.track === 'idphoto') {
         if (msg.type === 'done') {
           Object.assign(t, { status: 'done', pct: 1 });
-          onSplitDone(item, msg.result);
+          if (ref.track === 'split') onSplitDone(item, msg.result); else onIdpDone(item, msg.result);
         } else {
           Object.assign(t, { status: 'error', notice: !!msg.notice, stage: msg.message || tx('ws.050') });
           afterChange(item);
@@ -842,7 +961,15 @@ export default {
       if (sp && (sp.status === 'queued' || sp.status === 'working') && item.status !== 'queued' && item.status !== 'working') {
         return sp.status === 'queued' ? { text: tx('ws.049'), tone: 'busy' } : { text: tx('ws.192', { p: Math.round(sp.pct * 100) }), tone: 'busy' };
       }
-      if (item.made && item.status === 'idle') return { text: item.made.by === 'merge' ? tx('ws.259') : tx('ws.258'), tone: 'good' };
+      // 증명사진을 만드는 중이면 (압축이 돌고 있지 않을 때) 그 진행을 보여 준다
+      const ip = item.idphoto;
+      if (ip && (ip.status === 'queued' || ip.status === 'working') && item.status !== 'queued' && item.status !== 'working') {
+        return ip.status === 'queued' ? { text: tx('ws.049'), tone: 'busy' } : { text: tx('ws.377', { p: Math.round(ip.pct * 100) }), tone: 'busy' };
+      }
+      if (item.made && item.status === 'idle') {
+        const t = item.made.by === 'merge' ? tx('ws.259') : item.made.by === 'idphoto' ? tx(item.made.role === 'sheet' ? 'ws.374' : 'ws.367') : tx('ws.258');
+        return { text: t, tone: 'good' };
+      }
       switch (item.status) {
         case 'queued': return { text: tx('ws.049'), tone: 'busy' };
         case 'working': return { text: tx('ws.056', { p: Math.round(item.pct * 100) }), tone: 'busy' };
@@ -910,14 +1037,22 @@ export default {
         s.textContent = tx('ws.220', { n: item.split.result.partIds.length });
         out.append(s);
       }
+      if (item.idphoto && item.idphoto.status === 'done' && item.idphoto.result) {
+        const s = document.createElement('span');
+        s.className = 'ws-item__fmt';
+        s.textContent = tx('ws.366', { n: item.idphoto.result.partIds.length });
+        out.append(s);
+      } else if (item.idphoto && item.idphoto.status === 'error' && item.status !== 'error') {
+        out.append(document.createTextNode(item.idphoto.stage));
+      }
       if (isDirty(item)) {
         const d = document.createElement('span');
         d.className = 'ws-item__dirty';
         d.textContent = tx('ws.061');
         out.append(d);
       }
-      const busyTrack = item.status === 'working' || item.status === 'queued' ? item
-        : item.split && (item.split.status === 'working' || item.split.status === 'queued') ? item.split : null;
+      const busyOf = (t) => !!t && (t.status === 'working' || t.status === 'queued');
+      const busyTrack = busyOf(item) ? item : busyOf(item.split) ? item.split : busyOf(item.idphoto) ? item.idphoto : null;
       el.dataset.status = busyTrack ? busyTrack.status : item.status;
       el.querySelector('.ws-progress').hidden = !busyTrack;
       el.querySelector('.ws-tag').textContent = srcLabel(item);
@@ -1043,7 +1178,9 @@ export default {
       const [item] = state.items.splice(idx, 1);
       stopJob(item);
       if (item.split) stopJob(item, 'split');
+      if (item.idphoto) stopJob(item, 'idphoto');
       thumbs.cancel(item.id);
+      if (cropFor === item) { cropBox.reset(); cropFor = null; }
       listIO.unobserve(item.el);
       item.el.remove();
       if (grid.item === item) grid.reset();
@@ -1060,18 +1197,20 @@ export default {
       return idx;
     }
 
-    /** 나눈 파일을 지우면 원본 PDF 의 나누기 결과에서도 뺀다. 다 지웠으면 원본은 '나누기 전' 상태로 (다시 나눌 수 있게) */
+    /** 나눈 파일(증명사진 파일)을 지우면 원본의 결과에서도 뺀다. 다 지웠으면 원본은 '나누기 전'('만들기 전') 상태로 (다시 할 수 있게) */
     function forgetPart(part) {
-      if (!part.made || part.made.by !== 'split') return;
+      if (!part.made || (part.made.by !== 'split' && part.made.by !== 'idphoto')) return;
       const src = state.items.find((it) => it.id === part.made.from);
-      const r = src && src.split.result;
+      const t = src && (part.made.by === 'split' ? src.split : src.idphoto);
+      const r = t && t.result;
       const i = r ? r.partIds.indexOf(part.id) : -1;
       if (i < 0) return;
       r.partIds.splice(i, 1);
-      r.counts.splice(i, 1);
-      r.size = Math.max(0, r.size - part.file.size);
-      // 다 지웠고 다시 나누는 중이 아니면 '나누기 전'으로 (나누는 중이면 새 결과가 곧 덮어쓴다)
-      if (!r.partIds.length && src.split.job == null) Object.assign(src.split, { applied: null, status: 'idle', pct: 0, stage: '', result: null, notice: false });
+      if (r.counts) r.counts.splice(i, 1);
+      if (r.sizes) r.sizes.splice(i, 1);
+      if (part.made.by === 'split') r.size = Math.max(0, r.size - part.file.size);
+      // 다 지웠고 다시 하는 중이 아니면 처음 상태로 (하는 중이면 새 결과가 곧 덮어쓴다)
+      if (!r.partIds.length && t.job == null) Object.assign(t, { applied: null, status: 'idle', pct: 0, stage: '', result: null, notice: false });
       if (src.el.isConnected) renderRow(src);
     }
 
@@ -1129,6 +1268,7 @@ export default {
     const docSet = $('.ws-set[data-kind="doc"]');
     const splitSet = $('.ws-set[data-kind="split"]');
     const mergeSet = $('.ws-set[data-kind="merge"]');
+    const idpSet = $('.ws-set[data-kind="idphoto"]');
     const tabsEl = $('.ws-tabs');
     const applyBtn = $('[data-act="apply"]');
     const revertBtn = $('[data-act="revert"]');
@@ -1251,16 +1391,24 @@ export default {
     function onSettingsInput() {
       const item = selected();
       if (!item) return;
-      if (item.kind === 'image') { item.settings = readImage(); syncImage(item.settings); }
+      // 사진은 탭·증명사진 설정을 그대로 두고 [용량·크기] 칸 값만 바꾼다
+      if (item.kind === 'image') { item.settings = { ...item.settings, ...readImage() }; syncImage(item.settings); }
       else if (item.kind === 'doc') { item.settings = readDoc(); fillDoc(item.settings); }
       else { item.settings = { ...item.settings, ...readPdf() }; fillPdf(item.settings); }
       renderActions(item);
       renderRow(item);
     }
 
-    /* ---------- PDF 탭 [압축] [나누기] ---------- */
+    /* ---------- 탭: PDF [압축] [나누기] · 사진 [용량·크기] [증명사진] ---------- */
+    /** 고른 파일 종류의 탭 버튼으로 바꿔 그린다 (종류가 같으면 그대로) */
+    function renderTabs(kind) {
+      if (tabsEl.dataset.kind === kind) return;
+      tabsEl.dataset.kind = kind || '';
+      tabsEl.setAttribute('aria-label', TAB_LABEL[kind] || '');
+      tabsEl.innerHTML = (TABS[kind] || []).map((t) => `<button type="button" class="ws-tab" role="tab" data-tab="${t.id}" aria-selected="false" tabindex="-1">${t.label}</button>`).join('');
+    }
     function setTab(item, tab, { focus = false } = {}) {
-      if (!item || item.kind !== 'pdf' || pdfTab(item) === tab) return;
+      if (!item || !tabOf(item) || tabOf(item) === tab) return;
       item.settings.tab = tab;
       renderSettings();
       renderView();
@@ -1275,8 +1423,9 @@ export default {
       const item = selected();
       if (!item) return;
       e.preventDefault();
-      const ids = PDF_TABS.map((t) => t.id);
-      const i = ids.indexOf(pdfTab(item));
+      const ids = (TABS[item.kind] || []).map((t) => t.id);
+      if (!ids.length || !tabOf(item)) return;
+      const i = ids.indexOf(tabOf(item));
       const next = e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
       setTab(item, ids[next], { focus: true });
     });
@@ -1475,6 +1624,131 @@ export default {
       if (num(e.target.value) > 100) { e.target.value = '100'; onSettingsInput(); }
     });
 
+    /* ---------- 증명사진 설정 ---------- */
+    const iq = (sel) => idpSet.querySelector(sel);
+    /** 돌린 화면 기준 원본 크기 (틀 안 원본 화소 계산용) */
+    const viewDims = (item, p) => {
+      const w = item.info.width || 0, h = item.info.height || 0;
+      return p.rotate % 180 ? { w: h, h: w } : { w, h };
+    };
+    function fillIdp(item) {
+      const p = item.settings.idp;
+      iq('#ws-idp-spec').value = p.spec;
+      idpSet.querySelectorAll('input[name="ws-idp-unit"]').forEach((r) => { r.checked = r.value === p.unit; });
+      iq('#ws-idp-cw').value = p.cw;
+      iq('#ws-idp-ch').value = p.ch;
+      iq('#ws-idp-pw').value = p.pw;
+      iq('#ws-idp-ph').value = p.ph;
+      iq('#ws-idp-dpi').value = p.dpi;
+      iq('#ws-idp-usetarget').checked = !!p.useTarget;
+      iq('#ws-idp-target').value = p.target;
+      iq('#ws-idp-unit-t').value = p.targetUnit;
+      iq('#ws-idp-layout').checked = !!p.layout;
+      syncIdp(item);
+    }
+    function readIdp(item) {
+      const p = item.settings.idp;
+      return {
+        ...p,
+        spec: iq('#ws-idp-spec').value,
+        unit: idpSet.querySelector('input[name="ws-idp-unit"]:checked').value,
+        cw: iq('#ws-idp-cw').value, ch: iq('#ws-idp-ch').value,
+        pw: iq('#ws-idp-pw').value, ph: iq('#ws-idp-ph').value,
+        dpi: iq('#ws-idp-dpi').value,
+        useTarget: iq('#ws-idp-usetarget').checked,
+        target: iq('#ws-idp-target').value,
+        targetUnit: iq('#ws-idp-unit-t').value,
+        layout: iq('#ws-idp-layout').checked,
+      };
+    }
+    /** 규격 안내 · 직접 입력 칸 · 틀 안 원본 화소 · 용량 목표 · 인화용 배치 안내 */
+    function syncIdp(item) {
+      const p = item.settings.idp;
+      const spec = resolveSpec(p);
+      const custom = p.spec === CUSTOM.id;
+      iq('.ws-idp__custom').hidden = !custom;
+      iq('.ws-idp__cm').hidden = p.unit !== 'cm';
+      iq('.ws-idp__px').hidden = p.unit !== 'px';
+      const chk = idpCheck(item.settings);
+      const hint = iq('.ws-idp__spechint');
+      if (spec) {
+        const cm = `${+spec.cm[0].toFixed(2)}×${+spec.cm[1].toFixed(2)}cm`;
+        const bits = [tx('ws.328', { w: spec.w, h: spec.h, dpi: spec.dpi, cm })];
+        if (spec.head) bits.push(tx('ws.378', { min: spec.head.min, max: spec.head.max }));
+        if (!custom) bits.push(spec.official ? tx('ws.329') : tx('ws.330'));
+        hint.textContent = bits.join(' · ');
+      } else hint.textContent = '';
+      const cmsg = iq('.ws-idp__custommsg');
+      cmsg.textContent = custom && chk && !resolveSpec(p) ? chk.text : '';
+      cmsg.hidden = !cmsg.textContent;
+      iq('.ws-idp__target').hidden = !p.useTarget;
+      idpSet.querySelectorAll('[data-idp-kb]').forEach((b) => b.setAttribute('aria-pressed', String(p.useTarget && Number(b.dataset.idpKb) * 1000 === idpTarget(p))));
+      const tmsg = iq('.ws-idp__targetmsg');
+      tmsg.textContent = p.useTarget ? (chk && resolveSpec(p) ? chk.text : tx('ws.379')) : '';
+      tmsg.classList.toggle('ws-hint--warn', !!(p.useTarget && chk && resolveSpec(p)));
+      tmsg.hidden = !p.useTarget;
+      iq('.ws-idp__save').textContent = spec ? tx('ws.344', { dpi: spec.dpi }) : '';
+      const sp = spec ? sheetPx(spec.w, spec.h, spec.dpi) : null;
+      const lay = sp ? printLayout(sp.w, sp.h) : null;
+      iq('.ws-idp__layouthint').textContent = !spec ? '' : lay ? tx('ws.347', { w: lay.W, h: lay.H, n: lay.count }) : tx('ws.348');
+      iq('[data-idp="flip"]').setAttribute('aria-pressed', String(!!p.flip));
+      syncIdpSource(item);
+    }
+    /** 틀 안 원본 화소 → 규격 픽셀 (작으면 '확대됩니다' 경고) */
+    function syncIdpSource(item) {
+      const p = item.settings.idp;
+      const spec = resolveSpec(p);
+      const el = iq('.ws-idp__src');
+      const v = viewDims(item, p);
+      if (!spec || !p.crop || !v.w) { el.textContent = ''; el.classList.remove('ws-hint--warn'); return; }
+      const a = Math.round(p.crop.w * v.w), b = Math.round(p.crop.h * v.h);
+      const up = a < spec.w || b < spec.h;
+      el.textContent = tx(up ? 'ws.342' : 'ws.341', { a, b, c: spec.w, d: spec.h });
+      el.classList.toggle('ws-hint--warn', up);
+    }
+    /** 규격·회전이 바뀌어 틀 비율이 달라지면 틀을 다시 맞추고 자르기 화면을 다시 그린다 */
+    function onIdpInput() {
+      const item = selected();
+      if (!item || !isIdp(item)) return;
+      const before = item.settings.idp;
+      const next = readIdp(item);
+      const ratioOf = (p) => { const sp = resolveSpec(p); return sp ? sp.w / sp.h : 0; };
+      const r0 = ratioOf(before), r1 = ratioOf(next);
+      item.settings = { ...item.settings, idp: next };
+      syncIdp(item);
+      if (r1 && Math.abs(r1 - r0) > 1e-6) showCrop(item);   // 비율이 바뀜 → 틀을 새 비율로 (가운데 유지)
+      renderActions(item);
+      renderRow(item);
+    }
+    idpSet.addEventListener('input', onIdpInput);
+    idpSet.addEventListener('change', onIdpInput);
+    idpSet.addEventListener('click', (e) => {
+      const item = selected();
+      if (!item || !isIdp(item)) return;
+      const chipB = e.target.closest('[data-idp-kb]');
+      if (chipB) {
+        const kb = Number(chipB.dataset.idpKb);
+        if (kb % 1000 === 0) { iq('#ws-idp-target').value = String(kb / 1000); iq('#ws-idp-unit-t').value = 'MB'; }
+        else { iq('#ws-idp-target').value = String(kb); iq('#ws-idp-unit-t').value = 'KB'; }
+        onIdpInput();
+        return;
+      }
+      const b = e.target.closest('[data-idp]');
+      if (!b) return;
+      const p = { ...item.settings.idp };
+      const act = b.dataset.idp;
+      // 돌리면 화면 모양이 바뀌므로 틀은 새 화면 가운데로 (반전은 위치만 좌우로 뒤집는다)
+      if (act === 'rotl') { p.rotate = (p.rotate + 270) % 360; p.crop = null; }
+      else if (act === 'rotr') { p.rotate = (p.rotate + 90) % 360; p.crop = null; }
+      else if (act === 'flip') { p.flip = !p.flip; if (p.crop) p.crop = { ...p.crop, x: 1 - p.crop.x - p.crop.w }; }
+      else if (act === 'reset') p.crop = null;
+      item.settings = { ...item.settings, idp: p };
+      syncIdp(item);
+      showCrop(item);
+      renderActions(item);
+      renderRow(item);
+    });
+
     /**
      * 아무 파일도 고르지 않은 처음 상태: 숨은 칸에 남은 앞 파일의 값(쪽 범위·N쪽·결과 미리보기·안내·합치기 순서)도 비운다.
      * (다음에 파일을 고르면 그 파일의 설정으로 다시 채워지지만, 지운 파일의 흔적은 남기지 않는다)
@@ -1489,6 +1763,8 @@ export default {
       splitSet.querySelector('.ws-pages__msg').textContent = '';
       splitSet.querySelector('.ws-split__total').textContent = '';
       orderEl.textContent = '';
+      iq('.ws-idp__src').textContent = '';
+      iq('.ws-idp__spechint').textContent = '';
       mergeSet.querySelector('.ws-merge__sum').textContent = '';
       mergeSet.querySelector('.ws-merge__msg').textContent = '';
       setMsg.textContent = '';
@@ -1497,11 +1773,13 @@ export default {
     function renderSettings() {
       const item = selected();
       const merging = !!merge;
-      const tab = merging ? null : pdfTab(item);
+      const tab = merging ? null : tabOf(item);
       setEl.classList.toggle('is-empty', !item && !merging);
       setEl.classList.toggle('is-merge', merging);
       tabsEl.hidden = !tab;
-      imgSet.hidden = merging || !item || item.kind !== 'image';
+      if (tab) renderTabs(item.kind);
+      imgSet.hidden = merging || !item || item.kind !== 'image' || tab === 'idphoto';
+      idpSet.hidden = merging || tab !== 'idphoto';
       pdfSet.hidden = tab !== 'compress';
       splitSet.hidden = tab !== 'split';
       docSet.hidden = merging || !item || item.kind !== 'doc';
@@ -1516,7 +1794,8 @@ export default {
         b.setAttribute('aria-selected', String(on));
         b.tabIndex = on ? 0 : -1;
       });
-      if (item.kind === 'image') fillImage(item.settings);
+      if (tab === 'idphoto') fillIdp(item);
+      else if (item.kind === 'image') fillImage(item.settings);
       else if (item.kind === 'doc') fillDoc(item.settings);
       else if (tab === 'split') fillSplit(item);
       else fillPdf(item.settings);
@@ -1525,6 +1804,7 @@ export default {
 
     function renderActions(item) {
       if (pdfTab(item) === 'split') { renderSplitActions(item); return; }
+      if (isIdp(item)) { renderIdpActions(item); return; }
       revertBtn.querySelector('span').textContent = tx('ws.175');
       const chk = checkSettings(item.kind, item.settings);
       const dirty = isDirty(item);
@@ -1566,6 +1846,27 @@ export default {
       applyAllBtn.hidden = true;
     }
 
+    /** 증명사진 탭의 버튼: [증명사진 만들기] / [다시 만들기] · [만든 파일 지우기]. 같은 종류 전체 적용은 없음 (틀은 사진마다) */
+    function renderIdpActions(item) {
+      const ip = item.idphoto;
+      const chk = idpCheck(item.settings);
+      const opts = idpOpts(item);
+      const dirty = !!ip.applied && (!opts || keyOf(opts) !== ip.applied);
+      const busy = ip.status === 'queued' || ip.status === 'working';
+      let label = tx('ws.359');
+      let disabled = !!(chk && chk.block) || !opts;
+      if (item.probing) { label = tx('ws.084'); disabled = true; }
+      else if (ip.applied && (dirty || ip.status === 'error')) label = tx('ws.360');
+      else if (busy) { label = tx('ws.087'); disabled = true; }
+      else if (ip.status === 'done') { label = tx('ws.088'); disabled = true; }
+      applyBtn.querySelector('span').textContent = label;
+      applyBtn.disabled = disabled;
+      revertBtn.querySelector('span').textContent = tx('ws.361');
+      revertBtn.disabled = !ip.applied;
+      setMsg.textContent = dirty ? (busy ? tx('ws.089') : tx('ws.380')) : '';
+      applyAllBtn.hidden = true;
+    }
+
     applyBtn.addEventListener('click', () => {
       const item = selected();
       if (!item || !applyTo(item)) return;
@@ -1584,8 +1885,10 @@ export default {
       let n = 0;
       for (const it of state.items) {
         if (it.kind !== cur.kind || it.probing || it.info.secure) continue;   // 보안 문서는 건너뜀
-        // PDF 는 압축 모드만 옮긴다 (탭·나누기 설정은 파일마다 다름)
-        it.settings = it.kind === 'pdf' ? { ...it.settings, mode: cur.settings.mode } : { ...cur.settings };
+        // PDF 는 압축 모드만 옮긴다 (탭·나누기 설정은 파일마다 다름). 사진도 탭·증명사진 설정(틀)은 그 파일 것 그대로
+        it.settings = it.kind === 'pdf' ? { ...it.settings, mode: cur.settings.mode }
+          : it.kind === 'image' ? { ...cur.settings, tab: it.settings.tab, idp: it.settings.idp }
+          : { ...cur.settings };
         // 원본 유지를 못 쓰는 사진(BMP·HEIC 등)은 그 파일의 자동 형식으로
         if (it.kind === 'image' && it.settings.format === 'same' && !canKeep(it)) it.settings.format = autoFormat(it.info.type);
         const opts = toOptions(it);
@@ -1921,6 +2224,10 @@ export default {
     const statusBox = $('.ws-view__status');
     let zoomed = false;
     let zoomWidth = 0;
+    // 증명사진 자르기 틀 (증명사진 탭일 때 비교 화면 대신)
+    const cropEl = $('.ws-crop');
+    const cropBox = new CropBox(cropEl, { onChange: onCropChange });
+    let cropFor = null;   // 지금 틀에 올려 둔 항목
 
     function setSplit(pct) {
       pct = Math.max(0, Math.min(100, pct));
@@ -1977,7 +2284,7 @@ export default {
     });
 
     function renderProgress(item) {
-      const t = pdfTab(item) === 'split' ? item.split : item;   // 나누기 탭이면 나누기 진행
+      const t = pdfTab(item) === 'split' ? item.split : isIdp(item) ? item.idphoto : item;   // 나누기·증명사진 탭이면 그 진행
       const busy = t.status === 'queued' || t.status === 'working';
       const bar = statusBox.querySelector('.ws-progress');
       bar.hidden = !busy;
@@ -2048,6 +2355,86 @@ export default {
       applyZoom();
     }
 
+    /* ---------- 증명사진: 자르기 화면 ---------- */
+    function onCropChange(crop) {
+      const item = cropFor;
+      if (!item || !state.items.includes(item)) return;
+      item.settings.idp = { ...item.settings.idp, crop };
+      if (item.id === state.selectedId && isIdp(item)) { syncIdpSource(item); renderActions(item); }
+    }
+    /** 고른 사진을 틀에 올린다 (같은 그림이면 다시 불러오지 않고 틀만 맞춘다) */
+    async function showCrop(item) {
+      if (!isIdp(item)) return;
+      const p = item.settings.idp;
+      const spec = resolveSpec(p);
+      cropEl.classList.toggle('is-probing', !!item.probing);
+      if (item.probing) { cropBox.reset(); cropFor = null; return; }   // HEIC·TIFF 는 미리보기가 나온 뒤에
+      const pv = await getPreview(item, 'before');
+      if (selected() !== item || !isIdp(item)) return;
+      cropFor = item;
+      cropBox.show({
+        url: pv ? pv.url : '',
+        ratio: spec ? spec.w / spec.h : cropBox.ratio,
+        crop: item.settings.idp.crop, rotate: p.rotate, flip: p.flip,
+        guides: headGuides(spec),
+      });
+    }
+    /** 증명사진 탭의 결과 칸: 자르기 틀 + 상태 · 표 · 안내 */
+    function renderIdpView(item) {
+      const ip = item.idphoto;
+      const r = ip.result;
+      const ready = ip.status === 'done' && r;
+      const spec = resolveSpec(item.settings.idp);
+      cmp.hidden = true;
+      cropEl.hidden = false;
+      zoomBtn.hidden = true;
+      statusBox.dataset.tone = ip.status === 'error' ? (ip.notice ? 'warn' : 'danger') : ready ? 'good' : 'muted';
+      const msg = statusBox.querySelector('.ws-view__msg');
+      if (ip.status === 'idle') msg.textContent = item.probing ? tx('ws.372') : tx('ws.362');
+      else if (ip.status === 'error') msg.textContent = ip.stage;
+      else if (ready) msg.textContent = tx('ws.363', { n: r.partIds.length });
+      renderProgress(item);
+      // 표: 크기(틀 안 원본 → 규격) · 인쇄 크기 · 용량
+      const tbody = $('.ws-stats tbody');
+      tbody.textContent = '';
+      const row = (label, a, b) => {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = label;
+        const ta = document.createElement('td');
+        ta.textContent = a;
+        const tb = document.createElement('td');
+        tb.textContent = b;
+        tr.append(th, ta, tb);
+        tbody.append(tr);
+      };
+      const p = item.settings.idp;
+      const v = viewDims(item, p);
+      const inFrame = ready ? `${r.crop.width}×${r.crop.height}` : p.crop && v.w ? `${Math.round(p.crop.w * v.w)}×${Math.round(p.crop.h * v.h)}` : '—';
+      const outPx = ready ? `${r.width}×${r.height}` : spec ? `${spec.w}×${spec.h}` : '—';
+      row(tx('ws.107'), tx('ws.371', { p: inFrame }), outPx);
+      row(tx('ws.369'), '—', spec ? tx('ws.370', { cm: `${+spec.cm[0].toFixed(2)}×${+spec.cm[1].toFixed(2)}cm`, dpi: spec.dpi }) : '—');
+      row(tx('ws.112'), formatBytes(item.file.size), ready ? formatBytes(r.size) : '—');
+      $('.ws-view__pctline').hidden = true;
+      const bits = [];
+      if (ready) {
+        if (r.upscaled) bits.push(tx('ws.364', { a: r.crop.width, b: r.crop.height, c: r.width, d: r.height }));
+        if (r.targetBytes) bits.push(r.size <= r.targetBytes ? tx('ws.116', { p: targetLabel(r.targetBytes) }) : tx('ws.117', { p: targetLabel(r.targetBytes) }));
+        if (r.warn) bits.push(r.warn);
+        if (r.note) bits.push(r.note);
+        if (r.sheet) bits.push(r.sheet.count ? tx('ws.365', { w: r.sheet.width, h: r.sheet.height, n: r.sheet.count }) : tx('ws.348'));
+        bits.push(tx('ws.381'));
+      }
+      const note = $('.ws-view__note');
+      note.textContent = bits.join(' · ');
+      note.hidden = !bits.length;
+      setFine(false);
+      viewDl.removeAttribute('href');
+      viewDl.hidden = true;
+      showCrop(item);
+    }
+
     let viewSeq = 0;
     /**
      * 결과 칸 처음 상태: 앞 파일의 그림(이미 해제한 blob 주소)·표·안내·받기 링크를 비우고,
@@ -2070,6 +2457,11 @@ export default {
       setFine(false);
       viewDl.removeAttribute('href');
       viewDl.hidden = true;
+      cropBox.reset();
+      cropFor = null;
+      cropEl.hidden = true;
+      cmp.hidden = false;
+      zoomBtn.hidden = false;
     }
 
     async function renderView() {
@@ -2080,6 +2472,12 @@ export default {
       if (!item) { clearViewLeftovers(); return; }
       const seq = ++viewSeq;
       $('.ws-view__next').hidden = true;
+      if (isIdp(item)) { renderIdpView(item); return; }
+      // 증명사진 탭이 아니면 비교 화면 (틀에 올려 둔 그림은 내린다)
+      if (cropFor) { cropBox.reset(); cropFor = null; }
+      cropEl.hidden = true;
+      cmp.hidden = false;
+      zoomBtn.hidden = false;
       if (pdfTab(item) === 'split') { renderSplitView(item, seq); return; }
       const r = item.result;
       const ready = item.status === 'done' && r;
@@ -2089,7 +2487,9 @@ export default {
       statusBox.dataset.tone = item.status === 'error' ? (item.notice ? 'warn' : 'danger') : ready || item.made ? 'good' : 'muted';
       const msg = statusBox.querySelector('.ws-view__msg');
       if (item.status === 'idle') msg.textContent = item.made
-        ? (item.made.by === 'merge' ? tx('ws.223', { n: item.made.counts.length, pages: item.info.pages }) : tx('ws.222', { from: item.made.fromName }))
+        ? (item.made.by === 'merge' ? tx('ws.223', { n: item.made.counts.length, pages: item.info.pages })
+          : item.made.by === 'idphoto' ? tx('ws.368', { from: item.made.fromName })
+          : tx('ws.222', { from: item.made.fromName }))
         : item.kind === 'doc'
           ? tx('ws.095')
           : tx('ws.096');
@@ -2100,7 +2500,16 @@ export default {
       renderProgress(item);
 
       renderStats(item);
-      setFine(!!item.made);
+      setFine(!!item.made && item.made.by !== 'idphoto');   // 책갈피·링크 안내는 PDF 로 만든 파일에만
+      // 증명사진으로 만든 파일 (아직 처리 전): 인쇄 크기·배치 안내
+      if (item.made && item.made.by === 'idphoto' && item.status === 'idle') {
+        const m = item.made;
+        const note = $('.ws-view__note');
+        note.textContent = m.role === 'sheet'
+          ? tx('ws.365', { w: item.info.width || '—', h: item.info.height || '—', n: m.count })
+          : tx('ws.370', { cm: `${+m.cm[0].toFixed(2)}×${+m.cm[1].toFixed(2)}cm`, dpi: m.dpi });
+        note.hidden = false;
+      }
       // 합친 PDF (아직 압축 전): [이어서 압축하기] — 크면 '제출용이라면 압축을 추천해요'
       const merged = !!(item.made && item.made.by === 'merge');
       const next = $('.ws-view__next');
@@ -2310,6 +2719,7 @@ export default {
       pool.destroy();
       thumbs.destroy();
       grid.reset();
+      cropBox.destroy();
       listIO.disconnect();
       window.removeEventListener('beforeunload', onBeforeUnload);
       window.removeEventListener('hashchange', onHash);
@@ -2390,10 +2800,8 @@ function template(lim, intent = '') {
         <p class="ws-set__file"></p>
         <p class="ws-empty ws-set__empty">${tx('ws.154')}</p>
 
-        <!-- PDF 를 고르면 설정 위에 탭 [압축] [나누기] -->
-        <div class="ws-tabs" role="tablist" aria-label="${tx('ws.260')}" hidden>
-          ${PDF_TABS.map((t) => `<button type="button" class="ws-tab" role="tab" data-tab="${t.id}" aria-selected="false" tabindex="-1">${t.label}</button>`).join('')}
-        </div>
+        <!-- 설정 위 탭: PDF [압축] [나누기] · 사진 [용량·크기] [증명사진] (버튼은 고른 파일 종류에 맞춰 renderTabs 가 채운다) -->
+        <div class="ws-tabs" role="tablist" hidden></div>
 
         <div class="ws-set" data-kind="image" hidden>
           <fieldset class="ws-field ws-mode">
@@ -2458,6 +2866,75 @@ function template(lim, intent = '') {
               <input id="ws-bg" class="input ws-color" type="color">
               <span class="ws-hint">${tx('ws.171')}</span>
             </div>
+          </div>
+        </div>
+
+        <!-- 사진 [증명사진] 탭: 규격 · 돌리기 · 저장 · 제출 전 확인 (틀은 오른쪽 칸) -->
+        <div class="ws-set" data-kind="idphoto" hidden>
+          <div class="ws-field field">
+            <label for="ws-idp-spec">${tx('ws.327')}</label>
+            <select id="ws-idp-spec" class="input" aria-describedby="ws-idp-spechint">
+              ${SPEC_OPTS.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}
+            </select>
+            <p class="ws-hint ws-idp__spechint" id="ws-idp-spechint"></p>
+          </div>
+          <fieldset class="ws-field ws-idp__custom" hidden>
+            <legend>${tx('ws.331')}</legend>
+            ${seg('ws-idp-unit', IDP_UNITS, 2)}
+            <div class="ws-row ws-idp__cm">
+              <input id="ws-idp-cw" class="input ws-num" type="number" min="0.5" max="50" step="0.1" inputmode="decimal" aria-label="${tx('ws.332')} (cm)" placeholder="${tx('ws.332')}">
+              <span class="ws-unit" aria-hidden="true">×</span>
+              <input id="ws-idp-ch" class="input ws-num" type="number" min="0.5" max="50" step="0.1" inputmode="decimal" aria-label="${tx('ws.333')} (cm)" placeholder="${tx('ws.333')}">
+              <span class="ws-unit">cm</span>
+            </div>
+            <div class="ws-row ws-idp__px" hidden>
+              <input id="ws-idp-pw" class="input ws-num" type="number" min="${CUSTOM.minPx}" max="${CUSTOM.maxPx}" step="1" inputmode="numeric" aria-label="${tx('ws.332')} (px)" placeholder="${tx('ws.332')}">
+              <span class="ws-unit" aria-hidden="true">×</span>
+              <input id="ws-idp-ph" class="input ws-num" type="number" min="${CUSTOM.minPx}" max="${CUSTOM.maxPx}" step="1" inputmode="numeric" aria-label="${tx('ws.333')} (px)" placeholder="${tx('ws.333')}">
+              <span class="ws-unit">px</span>
+            </div>
+            <div class="ws-row">
+              <label class="ws-label" for="ws-idp-dpi">${tx('ws.334')}</label>
+              <input id="ws-idp-dpi" class="input ws-num" type="number" min="${CUSTOM.minDpi}" max="${CUSTOM.maxDpi}" step="1" inputmode="numeric">
+              <span class="ws-unit">dpi</span>
+            </div>
+            <p class="ws-hint ws-hint--warn ws-idp__custommsg" role="status" hidden></p>
+          </fieldset>
+          <fieldset class="ws-field">
+            <legend>${tx('ws.336')}</legend>
+            <div class="ws-row">
+              <button type="button" class="btn" data-idp="rotl"><span>${tx('ws.337')}</span></button>
+              <button type="button" class="btn" data-idp="rotr"><span>${tx('ws.338')}</span></button>
+              <button type="button" class="btn" data-idp="flip" aria-pressed="false"><span>${tx('ws.339')}</span></button>
+            </div>
+            <button type="button" class="ws-link" data-idp="reset">${tx('ws.340')}</button>
+            <p class="ws-hint ws-idp__src" role="status" aria-live="polite"></p>
+          </fieldset>
+          <fieldset class="ws-field">
+            <legend>${tx('ws.343')}</legend>
+            <p class="ws-hint ws-idp__save"></p>
+            <label class="ws-check"><input id="ws-idp-usetarget" type="checkbox"> ${tx('ws.345')}</label>
+            <div class="ws-idp__target" role="group" aria-label="${tx('ws.345')}" hidden>
+              <div class="ws-row">
+                ${IDP_TARGETS.map((t) => chip(`data-idp-kb="${t.kb}"`, tx('ws.134', { label: t.label }))).join('')}
+              </div>
+              <div class="ws-row">
+                <input id="ws-idp-target" class="input ws-num" type="number" min="0" step="any" inputmode="decimal" aria-label="${tx('ws.166')}">
+                <select id="ws-idp-unit-t" class="input" aria-label="${tx('ws.167')}">
+                  <option value="KB">KB</option>
+                  <option value="MB">MB</option>
+                </select>
+                <span class="ws-unit">${tx('ws.168')}</span>
+              </div>
+            </div>
+            <p class="ws-hint ws-idp__targetmsg" hidden></p>
+            <label class="ws-check"><input id="ws-idp-layout" type="checkbox"> ${tx('ws.346')}</label>
+            <p class="ws-hint ws-idp__layouthint"></p>
+          </fieldset>
+          <div class="ws-idp__checks">
+            <p class="ws-plan__head">${tx('ws.349')}</p>
+            <ul class="ws-idp__list">${IDP_CHECKS.map((k) => `<li>${tx(k)}</li>`).join('')}</ul>
+            <p class="ws-hint">${tx('ws.358')}</p>
           </div>
         </div>
 
@@ -2623,6 +3100,8 @@ function template(lim, intent = '') {
         <p class="ws-empty ws-view__empty">${tx('ws.183')}</p>
         <div class="ws-view__body" hidden>
           <p class="ws-view__file"></p>
+          <!-- 증명사진 탭: 자르기 틀 (cropBox.js 가 채운다) -->
+          <div class="ws-crop" hidden></div>
           <div class="ws-cmp">
             <div class="ws-cmp__viewport">
               <div class="ws-cmp__stage">

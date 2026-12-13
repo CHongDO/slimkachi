@@ -28,6 +28,7 @@
    - 색 프로필·사진 방향처럼 "보이는 모습"에 영향을 주는 정보는 지우지 않는다.
    - 움직이는 이미지(APNG, 애니메이션 WebP)는 재인코딩하지 않는다(움직임 손실).
    - 원본보다 크게 늘리지 않는다(업스케일 금지).
+     예외: 증명사진 만들기는 규격 픽셀이 목적이라 틀 안 원본이 작으면 규격 크기로 키운다(Lanczos3) — 결과에 upscaled + '원본보다 확대됨' 안내.
    - PDF: 글자·벡터(내용 스트림, 폰트)는 바꾸지 않는다. 페이지를 그림으로 바꾸는 래스터화 금지
      (글자 선택·검색이 유지돼야 함). 바꾸는 건 이미지 객체와 무손실 구조 정리뿐.
    - 문서(한글·오피스): 사진(JPG·PNG)만 같은 형식으로 재압축. 글자·표·서식·구조·다른 항목은 바이트 그대로, 형식 변환 금지.
@@ -76,9 +77,13 @@ js/apps/workspace/
                               (처리 워커와 별도라 긴 처리 중에도 썸네일이 바로 나옴). 못 열면 code 'unsupported'
   pageGrid.js                 나누기 화면 쪽 썸네일 격자: 보이는 칸만 그림(IntersectionObserver), Shift+누르기 범위, 화살표 키 이동
   orderList.js                합치기 순서 목록: 손잡이 끌기(포인터 이벤트 — 터치 포함)·↑↓ 키
+  cropBox.js                  증명사진 자르기 틀: 규격 비율 고정 틀 이동·모서리 크기·휠·핀치·키보드, 머리 길이 안내선,
+                              90° 회전·좌우 반전은 CSS 로만 보여 주고 좌표(0~1)는 돌린 화면 기준 (작업 계획 docs/plan-id-photo.md)
 js/engines/                   ★ UI 없는 처리 엔진 (워커 안에서만 import, DOM 사용 금지)
   imageCompress.js            compressImage(file, { mode, format, maxDim }, ctx)  사진 용량 줄이기
   imageResize.js              resizeImage(file, { method, ..., format, mode }, ctx) 비율·픽셀·목표 용량
+  idPhoto.js                  makeIdPhoto(file, { crop, rotate, flip, out:{w,h,dpi}, targetBytes, layout, bg, cut }, ctx) 증명사진:
+                              회전·반전·자르기 → 규격 픽셀(Lanczos3) → JPG + JFIF dpi, 인화용 4×6인치 배치 → { kind:'idphoto', parts }
   pdf/
     compress.js               compressPdf(file, { mode }, ctx)  (암호 확인 → 이미지 → 무손실 정리 → qpdf)
     open.js                   PDF 열기 공통부: 시그니처·암호(notice + encrypted)·손상 복구 — 압축·나누기·합치기가 같이 씀
@@ -109,10 +114,12 @@ js/shared/                    공용 코드
   pageRanges.js               쪽 범위 글 "1-3, 5, 8-10" ↔ 쪽 번호, 나누기 묶음(splitGroups)·파일 이름 표시 — 화면·워커 공용, 노드로 시험 가능
   imageSize.js                사진 가로·세로를 파일 헤더만 읽어 구함 (JPEG SOF·PNG·WebP·GIF·BMP·ICO·AVIF/HEIC ispe·TIFF IFD)
   formats.js                  사진 저장 형식 규칙 (SAVEABLE·autoFormat·outputFormat·형식 이름) — 화면·워커 공용
+  idPhotoSpecs.js             ★ 증명사진 규격 프리셋(cm·dpi·official·머리 길이)·직접 입력 범위·인화용 배치(printLayout) — 규격 추가는 여기만
   workerPool.js               모듈 워커 풀 (큐, abort, 충돌 시 재생성)
   image/                      ↓ 워커 안에서만 import
     workerHost.js             워커 메시지 처리 공통부: serve(processFile). err.notice=true 면 '안내'(오류 아님)
     pipeline.js               디코딩·고품질 축소·썸네일·화질 기준(TARGETS)·품질 탐색
+    resample.js               Lanczos3 분리형 리샘플러 (증명사진 규격 픽셀 — 축소·확대)
     codecs.js                 jSquash WASM 코덱 로더 (jsDelivr)
     ssim.js                   화질 측정: SSIM + 블록 경계/얼룩 검사
     metadata.js               형식 판별(detectType: jpeg png webp gif bmp ico avif heic tiff, svg·psd 는 거절) · isAnimated

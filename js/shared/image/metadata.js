@@ -277,3 +277,32 @@ export function stripMetadata(type, u8) {
   if (r.bytes.length >= u8.length) r.bytes = null;
   return r;
 }
+
+/**
+ * JPEG 에 인쇄 해상도(dpi)를 적는다 — JFIF APP0 의 단위 = 1(인치당 점), X·Y 밀도 = dpi.
+ * 픽셀은 그대로(헤더 몇 바이트만). JFIF APP0 가 있으면 그 자리만 고치고, 없으면 SOI 바로 뒤에 새로 넣는다.
+ * 증명사진을 인쇄할 때 cm 크기가 맞게 나오도록 쓴다 (예: 413×531px @300dpi = 3.5×4.5cm).
+ * @returns {Uint8Array} 고친 바이트 (APP0 를 고칠 때는 같은 배열을 고쳐서 돌려준다)
+ */
+export function setJpegDpi(u8, dpi) {
+  if (!(u8[0] === 0xff && u8[1] === 0xd8)) return u8;
+  const d = Math.max(1, Math.min(65535, Math.round(dpi)));
+  // JFIF APP0: FF E0, 길이(2), 'JFIF\0', 버전(2), 단위(1), X밀도(2), Y밀도(2), 썸네일 크기(2)
+  if (u8[2] === 0xff && u8[3] === 0xe0 && ascii(u8, 6, 5) === 'JFIF\0') {
+    u8[13] = 1;
+    u8[14] = d >> 8; u8[15] = d & 0xff;
+    u8[16] = d >> 8; u8[17] = d & 0xff;
+    return u8;
+  }
+  const app0 = new Uint8Array([
+    0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01,
+    0x01, d >> 8, d & 0xff, d >> 8, d & 0xff, 0x00, 0x00,
+  ]);
+  return concat([u8.subarray(0, 2), app0, u8.subarray(2)]);
+}
+
+/** JPEG 의 JFIF 해상도 읽기 (시험·확인용) → { unit, x, y } | null */
+export function readJpegDensity(u8) {
+  if (!(u8[0] === 0xff && u8[1] === 0xd8 && u8[2] === 0xff && u8[3] === 0xe0 && ascii(u8, 6, 5) === 'JFIF\0')) return null;
+  return { unit: u8[13], x: (u8[14] << 8) | u8[15], y: (u8[16] << 8) | u8[17] };
+}
