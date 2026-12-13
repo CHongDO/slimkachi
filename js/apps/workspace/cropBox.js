@@ -49,7 +49,7 @@ export class CropBox {
         </div>
       </div>
       <p class="ws-crop__noimg muted">${tx('crop.005')}</p>
-      <p class="ws-crop__help muted" id="ws-crop-help">${tx('crop.004')}</p>`;
+      <p class="ws-crop__help muted" id="ws-crop-help">${tx('crop.006')}<br>${tx('crop.004')}</p>`;
     this.stage = root.querySelector('.ws-crop__stage');
     this.imgbox = root.querySelector('.ws-crop__imgbox');
     this.img = root.querySelector('.ws-crop__img');

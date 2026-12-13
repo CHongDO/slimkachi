@@ -169,6 +169,7 @@ const INTENTS = {
   'pdf-merge': ['ws.306', 'ws.307', 'ws.308'],
   'pdf-compress': ['ws.309', 'ws.310', 'ws.311'],
   'hwp-compress': ['ws.312', 'ws.313', 'ws.314'],
+  'id-photo': ['ws.390', 'ws.391', 'ws.392'],   // 입구 페이지는 아직 없음 — 기능 버튼 줄·주소 #id-photo 로만
 };
 /* 입구 페이지 큰 제목·한 줄 설명 (3줄째 '서버 전송 없이…' ws.189 는 공통). 메인은 ws.187·188 */
 const HERO = {
@@ -176,6 +177,31 @@ const HERO = {
   'pdf-merge': ['ws.317', 'ws.318'],
   'pdf-compress': ['ws.319', 'ws.320'],
   'hwp-compress': ['ws.321', 'ws.322'],
+  'id-photo': ['ws.393', 'ws.394'],
+};
+/* 기능 버튼 줄 (제목 카드 아래 · 업로드 칸 위). 누르면 페이지를 옮기지 않고 그 의도(intent)로 작업실을 바꾼다.
+   intent '' = 메인(사진 용량 줄이기). page = 한국어 입구 페이지 — 새 탭·JS 없이 열 때·검색엔진용 href.
+   입구가 없는 기능(증명사진)이나 영어·일본어는 그 언어 첫 화면 + #의도 (열면 그 의도로 시작) */
+const FEATURES = [
+  { id: 'photo', intent: '', icon: 'image', key: 'ws.384', page: '' },
+  { id: 'id-photo', intent: 'id-photo', icon: 'idphoto', key: 'ws.385', page: null },
+  { id: 'pdf-split', intent: 'pdf-split', icon: 'split', key: 'ws.386', page: 'pdf-split/' },
+  { id: 'pdf-merge', intent: 'pdf-merge', icon: 'merge', key: 'ws.387', page: 'pdf-merge/' },
+  { id: 'pdf-compress', intent: 'pdf-compress', icon: 'pdf', key: 'ws.388', page: 'pdf-compress/' },
+  { id: 'hwp-compress', intent: 'hwp-compress', icon: 'doc', key: 'ws.389', page: 'hwp-compress/' },
+];
+const SITE_ROOT = new URL('../../', import.meta.url).pathname;   // 이 파일(js/apps/) 기준 사이트 맨 위
+const LANG_ROOT = { ko: '', en: 'en/', ja: 'ja/' };
+function featureHref(f) {
+  const lang = document.documentElement.lang;
+  if (lang === 'ko' && f.page !== null) return SITE_ROOT + f.page;
+  const base = SITE_ROOT + (LANG_ROOT[lang] || '');
+  return f.intent ? `${base}#${f.intent}` : base;
+}
+/** 주소 끝 #의도 (#id-photo 등) — 목록 필터 #photo·#doc 과는 이름이 겹치지 않는다 */
+const intentFromHash = () => {
+  const h = decodeURIComponent(location.hash.slice(1));
+  return INTENTS[h] ? h : null;
 };
 const guideKey = (intent) => `slimkachi-guide-closed:${intent}`;
 /** 닫은 안내 띠 기억 (저장소를 못 쓰는 브라우저면 매번 보인다) */
@@ -329,18 +355,31 @@ export default {
   mount(container) {
     loadCss('css/apps/workspace.css');
     // 들어온 입구 페이지의 의도 (<html> 또는 #app-root 의 data-intent). 메인은 '' — 지금과 똑같이 동작
-    const asked = document.documentElement.dataset.intent || container.dataset.intent || '';
-    const intent = INTENTS[asked] ? asked : '';
+    // 메인·영어·일본어는 주소 #의도 로도 (예: /#id-photo — 입구 페이지가 없는 기능, '이런 것도 할 수 있어요' 링크)
+    const asked = document.documentElement.dataset.intent || container.dataset.intent || intentFromHash() || '';
+    let intent = INTENTS[asked] ? asked : '';
+    // 기능 버튼 줄에서 눌린 기능. 메인 첫 화면은 아무것도 고르지 않은 상태(작업실 전체), 입구 페이지는 그 기능
+    let feature = intent ? (FEATURES.find((f) => f.intent === intent) || {}).id || null : null;
     container.innerHTML = template(currentLimits(), intent);
     const $ = (sel) => container.querySelector(sel);
 
-    // 안내 띠 닫기 (화면을 가리지 않는 띠 — 닫으면 그 입구에서는 다시 안 보임)
+    // 안내 띠 닫기 (화면을 가리지 않는 띠 — 닫으면 그 기능에서는 다시 안 보임)
     const guide = $('.ws-guide');
-    if (guide) {
-      guide.querySelector('[data-act="guide-close"]').addEventListener('click', () => {
-        guide.hidden = true;
-        rememberGuideClosed(intent);
-        $('.ws-drop').focus();   // 닫은 버튼과 함께 포커스가 사라지지 않게
+    guide.querySelector('[data-act="guide-close"]').addEventListener('click', () => {
+      guide.hidden = true;
+      rememberGuideClosed(intent);
+      $('.ws-drop').focus();   // 닫은 버튼과 함께 포커스가 사라지지 않게
+    });
+    /** 의도가 바뀌면 큰 제목·한 줄 설명·안내 띠·기능 버튼 줄을 그 의도로 */
+    function renderIntent() {
+      const hero = HERO[intent] || [];
+      $('.ws-hero__title').textContent = tx(hero[0] || 'ws.187');
+      $('.ws-hero__lead').textContent = tx(hero[1] || 'ws.188');
+      guide.querySelector('.ws-guide__steps').innerHTML = intent ? INTENTS[intent].map((k) => `<li>${tx(k)}</li>`).join('') : '';
+      guide.hidden = !intent || guideClosed(intent);
+      $('.ws-feats').querySelectorAll('[data-feat]').forEach((a) => {
+        if (a.dataset.feat === feature) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
       });
     }
 
@@ -488,20 +527,57 @@ export default {
         else loadPdfThumb(item);
         renderRow(item);
       }
-      // 기능별 입구 페이지(data-intent)에서는 그 기능으로 바로 이어지게
-      const firstPdf = added.find((it) => it.kind === 'pdf');
-      if (intent === 'pdf-split' && firstPdf) {
-        // PDF 나누기: 올린 첫 PDF 를 고르고 [나누기] 탭을 연다 (쪽 수는 미리보기가 끝나면 채워진다)
-        firstPdf.settings.tab = 'split';
-        select(firstPdf.id);
-      } else if (added.length && !selected()) select(added[0].id);
-      if (intent === 'pdf-merge') {
-        // PDF 합치기: 올린 PDF·사진은 체크해 둔다 (문서는 합칠 수 없어 체크하지 않음). 2개 이상이면 [합치기]가 강조된다
-        added.filter((it) => it.kind === 'pdf' || it.kind === 'image').forEach((it) => picked.add(it.id));
-      }
+      // 기능별 입구 페이지(data-intent)·기능 버튼 줄에서 고른 기능으로 바로 이어지게
+      if (!followIntent(added) && added.length && !selected()) select(added[0].id);
       // 지금 필터에서 안 보이는 종류를 올렸으면 전체 보기로 (올린 파일이 사라진 것처럼 보이지 않게)
       if (added.some((it) => !inFilter(it.kind, filter))) setFilter('all');
       renderAll();
+    }
+
+    /**
+     * 지금 의도에 맞는 첫 파일을 고르고 그 탭을 연다 (items = 방금 올린 파일, 의도를 바꿀 때는 목록 전체).
+     * 고른 파일이 있으면 true. switching = 기능 버튼으로 바꾸는 중. 메인 의도는 [사진 용량 줄이기]를 눌렀을 때만 첫 사진 [용량·크기] 탭
+     *   pdf-split   첫 PDF → [나누기] 탭 (쪽 수는 미리보기가 끝나면 채워진다)
+     *   pdf-compress 첫 PDF → [압축] 탭 · hwp-compress 첫 문서 · id-photo 첫 사진 → [증명사진] 탭
+     *   pdf-merge   PDF·사진을 체크 (문서는 합칠 수 없어 체크하지 않음). 2개 이상이면 [합치기]가 강조된다
+     */
+    function followIntent(items, { switching = false } = {}) {
+      const pdf = items.find((it) => it.kind === 'pdf');
+      const photo = items.find((it) => it.kind === 'image' && !(it.made && it.made.by === 'idphoto'));
+      let target = null;
+      if (intent === 'pdf-split' && pdf) { pdf.settings.tab = 'split'; target = pdf; }
+      else if (intent === 'pdf-compress' && pdf) { pdf.settings.tab = 'compress'; target = pdf; }
+      else if (intent === 'hwp-compress') target = items.find((it) => it.kind === 'doc') || null;
+      else if (intent === 'id-photo' && photo) { photo.settings.tab = 'idphoto'; target = photo; }
+      else if (intent === '' && (switching || feature === 'photo') && photo) { photo.settings.tab = 'basic'; target = photo; }
+      if (intent === 'pdf-merge') {
+        items.filter((it) => it.kind === 'pdf' || it.kind === 'image').forEach((it) => picked.add(it.id));
+      }
+      if (!target) return false;
+      // 목록 필터에 가려져 있으면 전체 보기로 (고른 파일이 안 보이지 않게)
+      if (!inFilter(target.kind, filter)) setFilter('all');
+      select(target.id);
+      return true;
+    }
+
+    /* ===================== 기능 버튼 줄 ===================== */
+    // 누르면 페이지를 옮기지 않고 그 기능으로 (새 탭으로 열기·Ctrl·Shift·가운데 누르기는 링크 그대로)
+    $('.ws-feats').addEventListener('click', (e) => {
+      const a = e.target.closest('a[data-feat]');
+      if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      setFeature(a.dataset.feat);
+    });
+    function setFeature(id) {
+      const f = FEATURES.find((x) => x.id === id);
+      if (!f) return;
+      feature = f.id;
+      intent = f.intent;
+      renderIntent();
+      if (state.items.length) {
+        followIntent(state.items, { switching: true });
+        renderAll();
+      }
     }
 
     /**
@@ -1155,7 +1231,12 @@ export default {
       const b = e.target.closest('[data-filter]');
       if (b) setFilter(b.dataset.filter);
     });
-    const onHash = () => setFilter(filterFromHash(), { fromHash: true });
+    // 주소 #의도 (같은 페이지 안 '증명사진 만들기' 링크 등) 는 기능 바꾸기, 그 밖은 목록 필터
+    const onHash = () => {
+      const want = intentFromHash();
+      if (want) setFeature(want);
+      else setFilter(filterFromHash(), { fromHash: true });
+    };
     window.addEventListener('hashchange', onHash);
 
     function markExported(id) {
@@ -2626,6 +2707,7 @@ export default {
       const exportable = exportItems();
       const kept = keptItems();
       $('.ws-list__empty').hidden = total > 0;
+      $('.ws-start').hidden = total > 0;
       drop.classList.toggle('is-compact', total > 0);
       // 원본 유지 개수는 내보내기 버튼 아래 안내에 (여기 붙이면 좁은 패널에서 제목이 두 줄로 밀림)
       $('.ws-list__count').textContent = total ? tx('ws.126', { total, exportableCount: exportable.length }) : '';
@@ -2747,18 +2829,24 @@ function template(lim, intent = '') {
         <li>${tx('ws.137')}</li><li>${tx('ws.138')}</li><li>${tx('ws.139')}</li><li>${tx('ws.140')}</li><li>${tx('ws.141')}</li>
       </ol>
     </header>
-    ${intent ? `
-    <!-- 입구 페이지 안내 띠 (팝업 아님 — 닫으면 기억) -->
-    <div class="ws-guide" role="note" aria-label="${tx('ws.301')}" ${guideClosed(intent) ? 'hidden' : ''}>
-      <ol class="ws-steps ws-guide__steps">${INTENTS[intent].map((k) => `<li>${tx(k)}</li>`).join('')}</ol>
+    <!-- 기능 안내 띠 (팝업 아님 — 닫으면 기억). 메인에서는 숨김, 입구 페이지·기능 버튼으로 고른 기능일 때 그 순서 3단계 -->
+    <div class="ws-guide" role="note" aria-label="${tx('ws.301')}" ${!intent || guideClosed(intent) ? 'hidden' : ''}>
+      <ol class="ws-steps ws-guide__steps">${intent ? INTENTS[intent].map((k) => `<li>${tx(k)}</li>`).join('') : ''}</ol>
       <button type="button" class="btn btn--icon ws-guide__close" data-act="guide-close" title="${tx('ws.302')}">${icon('close', 16)}<span class="sr-only">${tx('ws.302')}</span></button>
-    </div>` : ''}
+    </div>
 
     <div class="ws-hero">
       <h2 class="ws-hero__title">${tx((HERO[intent] || [])[0] || 'ws.187')}</h2>
       <p class="ws-hero__lead">${tx((HERO[intent] || [])[1] || 'ws.188')}</p>
       <p class="ws-hero__note">${tx('ws.189')}</p>
     </div>
+
+    <!-- 기능 버튼 줄: 누르면 페이지 이동 없이 그 기능으로 (href 는 입구 페이지 — 새 탭·검색엔진용) -->
+    <nav class="ws-feats" aria-label="${tx('ws.383')}">
+      <ul>${FEATURES.map((f) => `
+        <li><a class="ws-feat" href="${featureHref(f)}" data-feat="${f.id}"${f.intent === intent && intent ? ' aria-current="true"' : ''}>${icon(f.icon, 16)}<span>${tx(f.key)}</span></a></li>`).join('')}
+      </ul>
+    </nav>
 
     <div class="ws-drop" tabindex="0" role="button" aria-label="${tx('ws.142')}">
       <div class="ws-drop__inner">
@@ -2778,6 +2866,13 @@ function template(lim, intent = '') {
       </dl>
     </details>
     <p class="ws-drop__msg" role="status" aria-live="polite"></p>
+
+    <!-- 처음 안내 3단계: 목록이 비어 있을 때만 (파일이 들어오면 renderSummary 가 숨긴다) -->
+    <ol class="ws-start" aria-label="${tx('ws.395')}">
+      <li><strong>${tx('ws.396')}</strong><span>${tx('ws.397')}</span></li>
+      <li><strong>${tx('ws.398')}</strong><span>${tx('ws.399')}</span></li>
+      <li><strong>${tx('ws.400')}</strong><span>${tx('ws.401')}</span></li>
+    </ol>
 
     <!-- 올리지 못한 파일 안내 (모달). Esc·Enter 로 닫힘, 포커스는 안에 머문다 -->
     <dialog class="card ws-modal" role="dialog" aria-modal="true" aria-labelledby="ws-modal-title" aria-describedby="ws-modal-lead">

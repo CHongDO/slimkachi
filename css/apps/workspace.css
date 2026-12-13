@@ -89,6 +89,72 @@
   .ws-guide__steps li:not(:last-child)::after { display: none; }   /* 세로로 쌓을 땐 ▶ 없이 */
 }
 
+/* ---- 기능 버튼 줄: 제목 카드 아래 · 업로드 칸 위. 누르면 그 기능으로 (지금 기능 = aria-current) ---- */
+.ws-feats ul {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2);
+}
+.ws-feats li { display: flex; }
+.ws-feat {
+  --bw: var(--line); --bc: var(--frame); --drop: var(--shadow-pixel);
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  margin: var(--line);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-1); color: var(--text-secondary); text-decoration: none;
+  font-family: var(--font-bold); font-weight: 700; font-size: var(--font-size-xs); line-height: 1.5;
+  word-break: keep-all;
+  box-shadow:
+    0 calc(-1 * var(--bw)) 0 0 var(--bc), 0 var(--bw) 0 0 var(--bc),
+    calc(-1 * var(--bw)) 0 0 0 var(--bc), var(--bw) 0 0 0 var(--bc),
+    var(--drop);
+}
+.ws-feat .ico { flex: 0 0 auto; color: var(--text-accent); }
+.ws-feat:hover { --bc: var(--accent); background: var(--accent-soft); color: var(--text); }
+.ws-feat[aria-current] { --bc: var(--kachi-ink); background: var(--accent); color: var(--accent-text); }
+.ws-feat[aria-current] .ico { color: currentColor; }
+:root[data-mode="night"] .ws-feat[aria-current] { --bc: var(--kachi-outline); }
+/* 일본어: Galmuri11 Bold 에 가나가 없어 12px 이면 번지므로 본문 글꼴 15px */
+:root[lang="ja"] .ws-feat { font-family: var(--font-ui); font-weight: 400; font-size: var(--font-size); }
+@media (max-width: 720px) {
+  /* 좁은 화면: 3칸 × 2줄 (가로 스크롤 없이 여섯 개가 다 보이게). 아이콘 위 · 이름 아래 */
+  .ws-feats ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  .ws-feat {
+    flex: 1 1 auto; flex-direction: column; justify-content: center; gap: var(--space-1);
+    padding: var(--space-2) var(--space-1); text-align: center; overflow-wrap: anywhere;
+  }
+}
+
+/* ---- 처음 안내 3단계 (목록이 비어 있을 때만) ---- */
+.ws-start {
+  list-style: none; margin: 0; padding: 0; counter-reset: start;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3);
+}
+.ws-start[hidden] { display: none; }
+.ws-start li {
+  --bw: var(--line); --bc: var(--border);
+  counter-increment: start;
+  display: grid; grid-template-columns: auto 1fr; gap: 0 var(--space-2); align-items: baseline;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-1);
+  word-break: keep-all; overflow-wrap: anywhere;
+  box-shadow:
+    0 calc(-1 * var(--bw)) 0 0 var(--bc), 0 var(--bw) 0 0 var(--bc),
+    calc(-1 * var(--bw)) 0 0 0 var(--bc), var(--bw) 0 0 0 var(--bc);
+}
+.ws-start li::before {
+  content: counter(start); grid-row: span 2; align-self: start;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; margin-top: var(--space-1);
+  background: var(--accent); color: var(--accent-text);
+  font-family: var(--font-bold); font-weight: 700; font-size: var(--font-size-xs); line-height: 1;
+}
+.ws-start strong { font-family: var(--font-bold); font-weight: 700; font-size: var(--font-size-xs); line-height: 2; color: var(--text); }
+.ws-start span { color: var(--text-muted); }
+:root[lang="ja"] .ws-start strong { font-family: var(--font-ui); font-weight: 400; font-size: var(--font-size); line-height: 1.6; }
+@media (max-width: 720px) {
+  .ws-start { grid-template-columns: 1fr; gap: var(--space-2); }
+}
+
 /* ---- 업로드: 픽셀 점선이 한 칸씩 흐른다 ---- */
 .ws-drop {
   --dash: var(--border-strong);

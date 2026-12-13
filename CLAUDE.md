@@ -149,6 +149,15 @@ tools/check_hwp.py            개발용: HWP 스트림·DocInfo BIN_DATA 확장�
 - workspace.js INTENTS: 의도 → 안내 띠 3단계 문구 키(ws.303~314). 띠는 작업실 제목 줄 아래 .ws-guide(팝업 아님), 닫으면
   localStorage 'slimkachi-guide-closed:<intent>' (try/catch). pdf-split = 올린 첫 PDF 를 골라 [나누기] 탭,
   pdf-merge = 올린 PDF·사진을 체크(문서 제외), 2개 이상이면 [N개 합치기]를 주 버튼 색으로.
+  id-photo(입구 페이지 아직 없음, ws.390~394) = 첫 사진을 골라 [증명사진] 탭. 처음 동작은 workspace.js followIntent 한 곳.
+- **기능 버튼 줄(.ws-feats, FEATURES)**: 큰 제목 카드 아래·업로드 칸 위, 모든 작업실 페이지(메인·en·ja·입구). 순서 사진 용량 줄이기 · 증명사진 만들기 ·
+  PDF 나누기 · PDF 합치기 · PDF 용량 줄이기 · 한글 용량 줄이기(ws.383~389, 아이콘 image·idphoto·split·merge·pdf·doc).
+  누르면 페이지 이동 없이 그 의도로 바꾼다(setFeature → 큰 제목·안내 띠·aria-current, 올린 파일이 있으면 followIntent 로 맞는 파일·탭).
+  href = 한국어 입구 페이지(새 탭·검색엔진용 — Ctrl·Shift·가운데 누르기는 링크 그대로), 입구가 없는 증명사진·영어·일본어는 그 언어 첫 화면 + `#의도`.
+  메인 첫 화면은 아무것도 고르지 않은 상태, 입구 페이지는 그 기능이 aria-current. 좁은 화면(≤720px)은 3칸×2줄.
+- **주소 `#의도`**(#id-photo 등, INTENTS 이름): data-intent 가 없는 페이지에서 그 의도로 시작, 같은 페이지 안 hashchange 도 기능 바꾸기(목록 필터 #photo·#doc 과 따로).
+  주소 자체는 바꾸지 않는다(replaceState 하지 않음 — 필터 해시와 섞이지 않게).
+- 처음 안내 3단계(.ws-start, ws.395~401: 파일 넣기·기능 고르기·저장·ZIP 받기)는 목록이 비어 있을 때만(renderSummary).
 - 영어·일본어 입구는 아직 없음. 만들 때는 en/pdf-split/ 처럼 같은 구조 + 같은 data-intent (안내 문구는 en·ja 사전에 이미 있음),
   hreflang 으로 서로 잇고 sitemap 에 추가.
 - 링크: 메인 소개글 섹션 끝 한 줄('… → PDF 용량 줄이기' 식), 입구·가이드 본문의 '… → 기능 이름' 줄, 모든 페이지의 '이런 것도 할 수 있어요'.
@@ -160,8 +169,8 @@ tools/check_hwp.py            개발용: HWP 스트림·DocInfo BIN_DATA 확장�
   폴더형은 끝 슬래시 `/pdf-split/` `/pdf-merge/` `/pdf-compress/` `/hwp-compress/` `/guide/` `/en/` `/ja/`, 처음 화면은 `/`(index.html 을 쓰지 않음).
   canonical·og:url·JSON-LD·sitemap·모든 <a href> 가 이 형태. 상대 경로도 결과가 이 형태여야 한다(예: pages/ 안에서는 href="about").
 - **'이런 것도 할 수 있어요' 블록(nav.more-tools)** 은 메인·입구 4개·가이드·가이드 목록·about·features·privacy·contact·updates 의 HTML 에 직접 쓴다
-  (JS 로 끼우지 않음 — 검색엔진이 읽게). 순서: 사진 용량 줄이기(/) · PDF 나누기 · PDF 합치기 · PDF 용량 줄이기 · 한글 파일 용량 줄이기 ·
-  한글 그림 용량 줄이기 가이드. 지금 페이지는 링크 대신 `<span aria-current="page">`.
+  (JS 로 끼우지 않음 — 검색엔진이 읽게). 순서: 사진 용량 줄이기(/) · 증명사진 만들기(/#id-photo — 입구 페이지를 만들면 그 주소로) · PDF 나누기 ·
+  PDF 합치기 · PDF 용량 줄이기 · 한글 파일 용량 줄이기 · 한글 그림 용량 줄이기 가이드 · 가이드 목록(/guide/). 지금 페이지는 링크 대신 `<span aria-current="page">`.
   **★ 블록을 고칠 때는 모든 페이지를 함께 고칠 것**(항목·이름·순서가 페이지마다 같아야 함). en/ja 에는 없음(한국어 페이지 묶음).
 - **이동 경로(nav.crumbs)**: 메인·en·ja 를 뺀 모든 페이지 맨 위 '슬림까치 › 페이지 이름'(가이드 글은 '슬림까치 › 가이드 목록 › 글 이름') + 같은 내용의 JSON-LD BreadcrumbList.
 - 새 페이지를 만들면: 위 블록·이동 경로 넣기, 다른 모든 페이지의 블록에 항목 추가(필요하면), sitemap.xml, 푸터·doc__nav 링크.
